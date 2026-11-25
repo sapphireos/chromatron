@@ -1,0 +1,12 @@
+{
+    "PROJ_NAME": "loader_esp32_s3",
+    "PROJ_VERSION": "0.1",
+    "FWID": "6bf1a10c-fecc-44ac-9d27-2e0f6583f7e6",
+    "BUILD_TYPE": "esp32_s3_loader",
+    "DEFINES": [
+        "BOOTLOADER"
+    ],
+    "LIBRARIES": [],
+    "LIB_INIT": "",
+    "LIB_INCLUDES": []
+}
