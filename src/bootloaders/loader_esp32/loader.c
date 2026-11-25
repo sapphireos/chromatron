@@ -182,7 +182,7 @@ uint16_t ldr_u16_get_internal_crc( void ){
 
         remaining -= copy_len;
 
-		spi_flash_read( i + FW_SPI_START_OFFSET, buf, copy_len );
+		bootloader_flash_read( i + FW_SPI_START_OFFSET, buf, copy_len, false );
 
         for( uint32_t j = 0; j < copy_len; j++ ){
 

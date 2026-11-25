@@ -32,6 +32,13 @@
 #include "esp_spi_flash.h"
 #include "esp_image_format.h"
 
+#ifdef BOOTLOADER_BUILD
+// the bootloader runs before the scheduler, so it must use the bootloader
+// flash accessors: the spi_flash component routes reads through the mmap
+// layer, which allocates from the heap and dispatches through ipc.
+#include "bootloader_flash_priv.h"
+#endif
+
 #ifdef ENABLE_FFS
 
 static uint32_t flash_id;
@@ -69,7 +76,11 @@ static int spi_read( uint32_t address, uint32_t *ptr, uint32_t size ){
 
     address += START_ADDRESS;
 
+    #ifdef BOOTLOADER_BUILD
+    return bootloader_flash_read( address, ptr, size, false );
+    #else
     return spi_flash_read( address, ptr, size );
+    #endif
 }
 
 static int spi_write( uint32_t address, uint32_t *ptr, uint32_t size ){
@@ -483,7 +494,11 @@ void flash25_v_erase_4k( uint32_t address ){
         
     uint32_t start = tmr_u32_get_system_time_ms();
 
+    #ifdef BOOTLOADER_BUILD
+    bootloader_flash_erase_sector( address / FLASH_FS_ERASE_BLOCK_SIZE );
+    #else
     spi_flash_erase_sector( address / FLASH_FS_ERASE_BLOCK_SIZE );
+    #endif
     
     uint32_t elapsed = tmr_u32_elapsed_time_ms( start );
     if( ( elapsed > flash_erase_time ) && ( elapsed < 255 ) ){
