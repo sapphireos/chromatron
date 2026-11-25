@@ -466,11 +466,14 @@ class Builder(object):
                 settings["BINTOOLS"] = os.path.join(TOOLS_DIR, 'esp-2021r2-patch3-8.4.0', 'bin')
 
         elif settings["TOOLCHAIN"] == "ESP32_bootloader":
+            # the idf 3.3-era bootloader toolchain cannot link idf 4.4 static
+            # libraries (ld: final link failed: Bad value): the bootloader is
+            # built with the same toolchain as the app, like idf itself does
             if "CC" not in settings:
-                settings["CC"] = os.path.join(TOOLS_DIR, 'xtensa-esp32-elf_bootloader', 'bin', 'xtensa-esp32-elf-gcc')
+                settings["CC"] = os.path.join(TOOLS_DIR, 'esp-2021r2-patch3-8.4.0', 'bin', 'xtensa-esp32-elf-gcc')
 
             if "BINTOOLS" not in settings:
-                settings["BINTOOLS"] = os.path.join(TOOLS_DIR, 'xtensa-esp32-elf_bootloader', 'bin')
+                settings["BINTOOLS"] = os.path.join(TOOLS_DIR, 'esp-2021r2-patch3-8.4.0', 'bin')
 
         elif settings["TOOLCHAIN"] == "SIM":
             # host toolchain: the system compiler, resolved from PATH. There is

@@ -104,7 +104,9 @@ PT_THREAD( vbus_startup_thread( pt_t *pt, void *state ) );
 PT_THREAD( button_thread( pt_t *pt, void *state ) );
 
 
-void button_v_init( void ){
+// weak: the esp32 loader links this library but overrides button init with its
+// own stub (src/bootloaders/loader_esp32/boot_button.c)
+__attribute__((weak)) void button_v_init( void ){
 
     memset( registered_buttons, -1, cnt_of_array(registered_buttons) );
 
