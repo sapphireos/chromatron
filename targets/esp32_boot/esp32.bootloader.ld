@@ -17,6 +17,17 @@ MEMORY
      placed into the same range as exception vectors in the app.
      This leads to idf_monitor decoding ROM bootloader "entry 0x40080xxx"
      message as one of the exception vectors, which looks scary to users.
+
+     NOTE: intentionally unused. Everything the loader holds lives in
+     iram_loader_seg: this region is exactly where the application image's
+     IRAM segments are copied to (0x40080000..), so any code linked here is
+     overwritten while the image is loaded. IDF gets away with it because its
+     linker script curates the survivors by object file name, and that list
+     does not cover our own objects (idf_stubs.c.o: esp_log_timestamp is
+     called by 46 log sites in the load path) or the freertos/libc glue the
+     IDF libs call, so the first log line after the app's IRAM lands executed
+     application data (IllegalInstruction). 32kB of iram_loader_seg holds the
+     whole loader with room to spare.
   */
   iram_seg (RWX) :                  org = 0x40080400, len = 0xfc00
   /* 64k at the end of DRAM, after ROM bootloader stack */
@@ -91,7 +102,7 @@ SECTIONS
     *(.entry.text)
     *(.init.literal)
     *(.init)
-  } > iram_seg
+  } > iram_loader_seg
 
 
   /* Shared RAM */
@@ -197,6 +208,6 @@ SECTIONS
 
     _text_end = ABSOLUTE(.);
     _etext = .;
-  } > iram_seg
+  } > iram_loader_seg
 
 }
