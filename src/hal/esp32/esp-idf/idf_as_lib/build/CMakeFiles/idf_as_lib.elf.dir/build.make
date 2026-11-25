@@ -73,15 +73,15 @@ CMakeFiles/idf_as_lib.elf.dir/main.c.obj: CMakeFiles/idf_as_lib.elf.dir/flags.ma
 CMakeFiles/idf_as_lib.elf.dir/main.c.obj: /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c
 CMakeFiles/idf_as_lib.elf.dir/main.c.obj: CMakeFiles/idf_as_lib.elf.dir/compiler_depend.ts
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building C object CMakeFiles/idf_as_lib.elf.dir/main.c.obj"
-	/home/jeremy/.espressif/tools/xtensa-esp32-elf/esp-2021r2-patch3-8.4.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/idf_as_lib.elf.dir/main.c.obj -MF CMakeFiles/idf_as_lib.elf.dir/main.c.obj.d -o CMakeFiles/idf_as_lib.elf.dir/main.c.obj -c /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c
+	/home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/.idf-tools/tools/xtensa-esp32-elf/esp-2021r2-patch3-8.4.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/idf_as_lib.elf.dir/main.c.obj -MF CMakeFiles/idf_as_lib.elf.dir/main.c.obj.d -o CMakeFiles/idf_as_lib.elf.dir/main.c.obj -c /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c
 
 CMakeFiles/idf_as_lib.elf.dir/main.c.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing C source to CMakeFiles/idf_as_lib.elf.dir/main.c.i"
-	/home/jeremy/.espressif/tools/xtensa-esp32-elf/esp-2021r2-patch3-8.4.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c > CMakeFiles/idf_as_lib.elf.dir/main.c.i
+	/home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/.idf-tools/tools/xtensa-esp32-elf/esp-2021r2-patch3-8.4.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c > CMakeFiles/idf_as_lib.elf.dir/main.c.i
 
 CMakeFiles/idf_as_lib.elf.dir/main.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/idf_as_lib.elf.dir/main.c.s"
-	/home/jeremy/.espressif/tools/xtensa-esp32-elf/esp-2021r2-patch3-8.4.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c -o CMakeFiles/idf_as_lib.elf.dir/main.c.s
+	/home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/.idf-tools/tools/xtensa-esp32-elf/esp-2021r2-patch3-8.4.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp-idf/chromatron_lib/main.c -o CMakeFiles/idf_as_lib.elf.dir/main.c.s
 
 # Object files for target idf_as_lib.elf
 idf_as_lib_elf_OBJECTS = \

@@ -116,7 +116,7 @@
         "-Wl,--gc-sections",
         "-Wl,--start-group",
         "%(BASE_DIR)/src/hal/esp32/esp-idf/idf_as_lib/build/bootloader/esp-idf/log/liblog.a",
-        "%(BASE_DIR)/src/hal/esp32/esp-idf/idf_as_lib/build/bootloader_quiet/esp-idf/bootloader_support/libbootloader_support.a",
+        "%(BASE_DIR)/src/hal/esp32/esp-idf/idf_as_lib/build/bootloader/esp-idf/bootloader_support/libbootloader_support.a",
         "%(BASE_DIR)/src/hal/esp32/esp-idf/idf_as_lib/build/esp-idf/esp_common/libesp_common.a",
         "%(BASE_DIR)/src/hal/esp32/esp-idf/idf_as_lib/build/bootloader/esp-idf/micro-ecc/libmicro-ecc.a",
         "%(BASE_DIR)/src/hal/esp32/esp-idf/idf_as_lib/build/bootloader/esp-idf/spi_flash/libspi_flash.a",
