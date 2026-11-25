@@ -130,7 +130,9 @@ typedef uint32_t sys_warnings_t;
 	#define ASSERT_MSG(expr, str)
 
     #ifndef ESP32
+    #ifndef ESP32S3
     #define assert(str_expr, file, line)
+    #endif
     #endif
 #endif
 

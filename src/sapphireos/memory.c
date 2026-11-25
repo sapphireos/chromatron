@@ -304,7 +304,7 @@ void mem2_v_init( void ){
 
     #if defined(__SIM__) || defined(ARM) || defined(CHROMATRON_ESP8266)
     uint16_t heap_size = cnt_of_array(_heap);
-    #elif defined(ESP32)
+    #elif defined(ESP32) || defined(ESP32S3)
     uint16_t heap_size = MEM_HEAP_SIZE;
     heap = malloc( heap_size );
     #elif defined(AVR)

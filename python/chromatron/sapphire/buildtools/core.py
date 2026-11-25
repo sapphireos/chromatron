@@ -85,7 +85,7 @@ class BuildFailedException(Exception):
 # no firmware package
 SIM_TOOLCHAIN = 'SIM'
 
-DEPFILE_TOOLCHAINS_EXCLUDED = ('XTENSA', 'ESP32', 'ESP32_bootloader')
+DEPFILE_TOOLCHAINS_EXCLUDED = ('XTENSA', 'ESP32', 'ESP32S3', 'ESP32_bootloader', 'ESP32S3_bootloader')
 
 
 def uses_dep_files(settings):
@@ -261,6 +261,7 @@ def get_builder(target_dir, board_type, build_loader=False, fnv_hash=True, root=
              "arm_loader": ARMLoaderBuilder, 
              "esp8266_loader": ESP8266LoaderBuilder,
              "esp32_loader": ESP32LoaderBuilder,
+             "esp32_s3_loader": ESP32LoaderBuilder,
              "app": AppBuilder, 
              "lib": LibBuilder, 
              "exe": ExeBuilder}
@@ -464,6 +465,15 @@ class Builder(object):
 
             if "BINTOOLS" not in settings:
                 settings["BINTOOLS"] = os.path.join(TOOLS_DIR, 'esp-2021r2-patch3-8.4.0', 'bin')
+
+        elif settings["TOOLCHAIN"] in ["ESP32S3", "ESP32S3_bootloader"]:
+            # like the classic ESP32 bootloader: the IDF 5 second stage must be
+            # built with the same toolchain as the app
+            if "CC" not in settings:
+                settings["CC"] = os.path.join(TOOLS_DIR, 'esp-13.2.0_20240530', 'bin', 'xtensa-esp32s3-elf-gcc')
+
+            if "BINTOOLS" not in settings:
+                settings["BINTOOLS"] = os.path.join(TOOLS_DIR, 'esp-13.2.0_20240530', 'bin')
 
         elif settings["TOOLCHAIN"] == "ESP32_bootloader":
             # the idf 3.3-era bootloader toolchain cannot link idf 4.4 static
@@ -1228,6 +1238,10 @@ class HexBuilder(Builder):
             runcmd(binutil(self.settings, 'xtensa-esp32-elf-size') + ' -B main.elf')
             runcmd(binutil(self.settings, 'xtensa-esp32-elf-nm') + ' -n main.elf', tofile='main.sym')
             # runcmd(binutil(self.settings, 'xtensa-esp32-elf-objdump') + ' -h -S -l main.elf', tofile='main.lss')
+
+        elif self.settings["TOOLCHAIN"] in ["ESP32S3", "ESP32S3_bootloader"]:
+            runcmd(binutil(self.settings, 'xtensa-esp32s3-elf-size') + ' -B main.elf')
+            runcmd(binutil(self.settings, 'xtensa-esp32s3-elf-nm') + ' -n main.elf', tofile='main.sym')
             
         else:
             raise Exception("Unsupported toolchain")
@@ -1236,6 +1250,12 @@ class HexBuilder(Builder):
         if self.settings["TOOLCHAIN"] in ["ESP32", "ESP32_bootloader"]:
             # esptool.main('--chip esp32 elf2image --flash_mode dio --flash_freq 40m --flash_size 4MB --elf-sha256-offset 0xb0 -o main.bin main.elf'.split())
             esptool.main('--chip esp32 elf2image --flash_mode dio --flash_freq 40m --flash_size 4MB -o main.bin main.elf'.split())
+            ih = IntelHex()
+            ih.loadbin('main.bin', offset=0x00000)
+            ih.write_hex_file('main.hex')
+
+        elif self.settings["TOOLCHAIN"] in ["ESP32S3", "ESP32S3_bootloader"]:
+            esptool.main('--chip esp32s3 elf2image --flash_mode dio --flash_freq 40m --flash_size 16MB -o main.bin main.elf'.split())
             ih = IntelHex()
             ih.loadbin('main.bin', offset=0x00000)
             ih.write_hex_file('main.hex')
@@ -1301,7 +1321,9 @@ class AppBuilder(HexBuilder):
         os.chdir(self.target_dir)
     
 
-        if self.settings["TOOLCHAIN"] == "ESP32":
+        if self.settings["TOOLCHAIN"] in ["ESP32", "ESP32S3"]:
+            # same image format on both parts: walk the segment table to find
+            # the segment that carries the fw_info block
             with open("main.bin", 'rb') as f:
                 original_image = bytearray(f.read())
 
@@ -1335,7 +1357,7 @@ class AppBuilder(HexBuilder):
         # get KV meta start
         kv_meta_addr = fw_info_addr + struct.calcsize(fw_info_fmt)
 
-        if self.settings['TOOLCHAIN'] in ['ARM', 'XTENSA', 'ESP32', 'ESP32_bootloader']:
+        if self.settings['TOOLCHAIN'] in ['ARM', 'XTENSA', 'ESP32', 'ESP32S3', 'ESP32_bootloader']:
             kv_meta_len = KVMetaFieldWidePtr().size()
 
         else:
@@ -1353,7 +1375,7 @@ class AppBuilder(HexBuilder):
             kv_meta_s = bindata[addr:addr + kv_meta_len]
 
             try:
-                if self.settings['TOOLCHAIN'] in ['ARM', 'XTENSA', 'ESP32', 'ESP32_bootloader']:
+                if self.settings['TOOLCHAIN'] in ['ARM', 'XTENSA', 'ESP32', 'ESP32S3', 'ESP32_bootloader']:
                     kv_meta = KVMetaFieldWidePtr().unpack(kv_meta_s)
 
                 else:
@@ -1453,7 +1475,7 @@ class AppBuilder(HexBuilder):
         # compute crc
         crc_func = crcmod.predefined.mkCrcFun('crc-aug-ccitt')
 
-        if self.settings["TOOLCHAIN"] not in ["ESP32", "ESP32_bootloader"]:
+        if self.settings["TOOLCHAIN"] not in ["ESP32", "ESP32S3", "ESP32_bootloader"]:
             crc = crc_func(ih.tobinstr())
             ih.puts(ih.maxaddr() + 1, struct.pack('>H', crc))
 
@@ -1465,7 +1487,7 @@ class AppBuilder(HexBuilder):
         ih.write_hex_file('main.hex')
         ih.tobinfile('firmware.bin')
 
-        if self.settings["TOOLCHAIN"] in ["ESP32", "ESP32_bootloader"]:
+        if self.settings["TOOLCHAIN"] in ["ESP32", "ESP32S3", "ESP32_bootloader"]:
             with open("firmware.bin", 'rb') as f:
                 firmware_image = bytearray(f.read())
 
@@ -1500,7 +1522,8 @@ class AppBuilder(HexBuilder):
             sys.stdout = StringIO()
 
             # run esptool to get image info
-            esptool.main('--chip esp32 image_info firmware.bin'.split())
+            esptool_chip = 'esp32s3' if self.settings["TOOLCHAIN"] == "ESP32S3" else 'esp32'
+            esptool.main(f'--chip {esptool_chip} image_info firmware.bin'.split())
 
             # capture stdout
             image_info = sys.stdout.getvalue()
@@ -2424,6 +2447,8 @@ def main():
     parser.add_argument("--install_build_tools", action="store_true", help="install build tools")
     parser.add_argument("--load_esp32", action="store_true", help="Load to ESP32")
     parser.add_argument("--load_esp32_loader", action="store_true", help="Load bootloader to ESP32")
+    parser.add_argument("--load_esp32s3", action="store_true", help="Load to ESP32-S3")
+    parser.add_argument("--load_esp32s3_loader", action="store_true", help="Load bootloader to ESP32-S3")
     parser.add_argument("--monitor", action="store_true", help="Run serial monitor")
     parser.add_argument("--reconnect", action="store_true", help="Auto reconnect serial monitor")
     parser.add_argument("--port", action="store", default=None, help="Set serial port")
@@ -2599,6 +2624,58 @@ def main():
 
         esptool.main(f'--chip esp32 --baud 2000000 write_flash 0x8000 partition-table.espbin'.split())
         esptool.main(f'--chip esp32 --baud 2000000 write_flash 0x1000 main.bin'.split())
+
+        if not args["monitor"]:
+            return
+
+    elif args["load_esp32s3"]:
+        # check if project is given
+        if not args["project"]:
+            print("Must specify project to load!")
+            return
+
+        proj = args["project"][0]
+
+        try:
+            package = get_firmware_package(proj)
+        except FirmwarePackageNotFound:
+            print(f"Could not find package for {proj}")
+
+            return
+
+        # extract firmware image and write to file
+        image = package.images['esp32_s3']['firmware.bin']
+        temp_filename = '__temp_firmware.bin'
+        with open(temp_filename, 'wb') as f:
+            f.write(image)
+
+        esptool_cmd = f'--chip esp32s3 --baud 2000000 write_flash 0x10000 {temp_filename}'
+
+        if args['port'] is not None:
+            esptool_cmd = f'--port {args["port"]} ' + esptool_cmd
+
+        esptool.main(esptool_cmd.split())
+
+        # remove temp file
+        try:
+            os.remove(temp_filename)
+
+        except FileNotFoundError:
+            pass
+
+        if not args["monitor"]:
+            return
+
+    elif args["load_esp32s3_loader"]:
+        proj = 'loader_esp32_s3'
+
+        builder = get_project_builder(proj, build_loader=True, target='esp32_s3_loader', root=paths)
+
+        os.chdir(builder.target_dir)
+
+        # ESP32-S3 ROM loads the second stage from 0x0 (classic ESP32: 0x1000)
+        esptool.main(f'--chip esp32s3 --baud 2000000 write_flash 0x8000 partition-table.espbin'.split())
+        esptool.main(f'--chip esp32s3 --baud 2000000 write_flash 0x0 main.bin'.split())
 
         if not args["monitor"]:
             return

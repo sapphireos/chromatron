@@ -83,7 +83,7 @@
 
     char *itoa(long i, char* s, int dummy_radix);
 
-#elif defined(ARM) || defined(ESP8266) || defined(ESP32)
+#elif defined(ARM) || defined(ESP8266) || defined(ESP32) || defined(ESP32S3)
     #define ALIGN32
 
     #ifdef BOOTLOADER

@@ -74,6 +74,23 @@
 		[
 		]	
 	},
+	"esp32_s3":
+	{
+		"target": "esp32_s3",
+		"defines":
+		[
+			"DISABLE_STATUS_LED"
+		]
+	},
+	"esp32_s3_loader":
+	{
+		"target": "esp32_s3_boot",
+		"defines":
+		[
+			"BOOTLOADER_BUILD",
+			"DISABLE_STATUS_LED"
+		]
+	},
 	"esp32_single":
 	{
 		"target": "esp32_single",
