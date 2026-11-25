@@ -121,7 +121,7 @@ void main( void ){
 
     ldr_v_set_yellow_led();
     
-goto start;
+// goto start;
 
     if( FW_START_OFFSET == 0xffffffff ){
 
@@ -222,7 +222,7 @@ goto start;
         }
     }
 
-start:
+// start:
     // clear loader command
     boot_data.loader_command = LDR_CMD_NONE;
 
