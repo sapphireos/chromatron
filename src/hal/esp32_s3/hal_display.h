@@ -24,8 +24,8 @@
 
 // CrowPanel Advance 5" HMI: ST7262 800x480 RGB565 parallel panel driven by
 // esp_lcd RGB (LCD_CAM), framebuffer in octal PSRAM, backlight controlled by
-// the STC8H1K28 co-MCU on the board I2C bus at address 0x30 (one duty byte,
-// 0 = off, vendor spec 0-245).  See src/hal/esp32_s3/PLAN.md.
+// the STC8H1K28 co-MCU on the board I2C bus at address 0x30 (one command
+// byte, 0 = off .. 16 = full).  See src/hal/esp32_s3/PLAN.md.
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -35,14 +35,18 @@
 #define DISPLAY_H_RES               800
 #define DISPLAY_V_RES               480
 
-// backlight duty ceiling used by the vendor firmware (STC8H accepts 0-245)
-#define DISPLAY_BACKLIGHT_MAX       245
-#define DISPLAY_BACKLIGHT_DEFAULT   200
+// backlight: STC8H1K28 command value, not a 0-255 duty.  The board co-MCU
+// (backlight/buzzer/amp/battery) takes a single command byte; the vendor
+// factory firmware (factory_sourcecode/V1.2/HMI-bigInch5) boots the panel
+// with 0x10 and its PWM() brightness table steps 0x00(off)..0x10(full).
+// A value out of 0-16 is silently ignored (that left the panel dark).
+#define DISPLAY_BACKLIGHT_MAX       16
+#define DISPLAY_BACKLIGHT_DEFAULT   16
 
 // init: PSRAM framebuffer + panel + backlight on + colour-bar test pattern
 void hal_display_v_init( void );
 
-// backlight duty: 0 = off, > DISPLAY_BACKLIGHT_MAX is clamped
+// backlight level: 0 = off, DISPLAY_BACKLIGHT_MAX = full; higher clamped
 void hal_display_v_backlight( uint8_t brightness );
 
 uint8_t hal_display_u8_backlight( void );

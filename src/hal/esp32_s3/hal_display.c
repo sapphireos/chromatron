@@ -33,9 +33,11 @@
 
 #include "hal_display.h"
 #include "hal_boards.h"
+#include "hal_i2c.h"
 
 #ifdef ENABLE_DISPLAY
 
+#include "driver/i2c_master.h"
 #include "esp_check.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_lcd_panel_ops.h"
@@ -54,8 +56,12 @@ static const char *TAG = "display";
 static esp_lcd_panel_handle_t panel_handle;
 static uint16_t * framebuffer;
 static uint8_t backlight_level;
+static i2c_master_dev_handle_t backlight_dev;
 
-static void backlight_v_write( uint8_t level ){
+// i2c_v_write() drops the esp_err_t, which leaves backlight failures
+// invisible on the console - talk to the master driver directly here and
+// report what the STC8H actually does.
+static bool backlight_v_write( uint8_t level ){
 
     if( level > DISPLAY_BACKLIGHT_MAX ){
 
@@ -64,7 +70,16 @@ static void backlight_v_write( uint8_t level ){
 
     backlight_level = level;
 
-    i2c_v_write( STC8H_BACKLIGHT_ADDR, &level, 1 );
+    esp_err_t err = i2c_master_transmit( backlight_dev, &level, 1,
+                                         pdMS_TO_TICKS(I2C_TIMEOUT) );
+
+    if( err != ESP_OK ){
+
+        log_v_error_P( PSTR("backlight write %d failed: %s"), level,
+                       esp_err_to_name(err) );
+    }
+
+    return err == ESP_OK;
 }
 
 void hal_display_v_backlight( uint8_t brightness ){
@@ -123,8 +138,11 @@ void hal_display_v_init( void ){
 
     esp_err_t ret;
 
-    // board I2C bus (STC8H backlight, GT911, expander): idempotent
-    i2c_v_init( I2C_BAUD_400K );
+    // board I2C bus (STC8H backlight, GT911, expander): idempotent.
+    // 100 kHz to match the vendor factory code (Wire default): the STC8H
+    // is a bit-banged I2C slave and ACKed 0x10 at 400 kHz without acting
+    // on it (suspected byte-level corruption at that rate)
+    i2c_v_init( I2C_BAUD_100K );
 
     esp_lcd_rgb_panel_config_t panel_config = {
         .clk_src = LCD_CLK_SRC_DEFAULT,
@@ -180,6 +198,37 @@ void hal_display_v_init( void ){
     // "always on" and streams the framebuffer continuously after
     // esp_lcd_panel_init, so esp_lcd_panel_disp_on_off would only return
     // ESP_ERR_NOT_SUPPORTED. Light the panel via the STC8H backlight now.
+    backlight_dev = i2c_get_dev( STC8H_BACKLIGHT_ADDR );
+
+    if( backlight_dev == NULL ){
+
+        log_v_error_P( PSTR("backlight dev add failed") );
+    }
+
+    // bring-up: what is actually on the bus (expect 0x30 STC8H, 0x5D GT911)
+    for( uint8_t addr = 0x08; addr < 0x70; addr++ ){
+
+        if( i2c_b_probe( addr ) ){
+
+            log_v_info_P( PSTR("i2c: 0x%x ACK"), addr );
+        }
+    }
+
+    // candidate backlight sequences, in order of evidence; watch the panel
+    // and the trace between these attempts (200 ms apart)
+    backlight_v_write( DISPLAY_BACKLIGHT_DEFAULT );        // 0x10: factory boot cmd
+    vTaskDelay( pdMS_TO_TICKS(200) );
+
+    uint8_t reg_style[] = { 0x00, DISPLAY_BACKLIGHT_DEFAULT }; // [0x00,val] framing?
+    esp_err_t err2 = i2c_master_transmit( backlight_dev, reg_style,
+                                          sizeof(reg_style),
+                                          pdMS_TO_TICKS(I2C_TIMEOUT) );
+    log_v_info_P( PSTR("backlight [00 10]: %s"), esp_err_to_name(err2) );
+    vTaskDelay( pdMS_TO_TICKS(200) );
+
+    backlight_v_write( 0x05 );                              // lowest lit step?
+    vTaskDelay( pdMS_TO_TICKS(200) );
+
     backlight_v_write( DISPLAY_BACKLIGHT_DEFAULT );
 
     log_v_info_P( PSTR("display up: %dx%d fb %p"), DISPLAY_H_RES,

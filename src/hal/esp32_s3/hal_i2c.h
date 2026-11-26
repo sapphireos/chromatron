@@ -25,8 +25,18 @@
 #ifndef _HAL_I2C_H
 #define _HAL_I2C_H
 
+#include <stdint.h>
+#include <stdbool.h>
+
 #define I2C_MASTER_PORT 	I2C_NUM_0
 
 #define I2C_TIMEOUT 100
+
+// s3 bring-up helpers (hal-internal, new i2c_master driver specific):
+// typed device handle on the shared bus (lazy-registered) and an ACK probe
+struct i2c_master_dev_t;
+typedef struct i2c_master_dev_t *i2c_master_dev_handle_t;
+i2c_master_dev_handle_t i2c_get_dev( uint8_t dev_addr );
+bool i2c_b_probe( uint8_t dev_addr );
 
 #endif

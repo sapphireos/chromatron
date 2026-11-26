@@ -80,6 +80,21 @@ static i2c_master_dev_handle_t get_dev( uint8_t dev_addr ){
     return dev;
 }
 
+i2c_master_dev_handle_t i2c_get_dev( uint8_t dev_addr ){
+
+    return get_dev( dev_addr );
+}
+
+bool i2c_b_probe( uint8_t dev_addr ){
+
+    if( bus_handle == NULL ){
+
+        return false;
+    }
+
+    return i2c_master_probe( bus_handle, dev_addr, I2C_BUS_TIMEOUT_MS ) == ESP_OK;
+}
+
 static void create_bus( void ){
 
     if( bus_handle != NULL ){
