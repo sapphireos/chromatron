@@ -23,7 +23,12 @@ CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 
 # lwip sizing: socket count kept FD_SETSIZE-safe, IPv6 off, ARP sizing
 # lives in the lwipopts.h overlay (no Kconfig for it on 5.3)
+# SO_RCVBUF must be on: lwip compiles ioctl(FIONREAD) out without it and
+# hal_wifi's is_rx() poll then spams "is_rx err -1" (classic 4.4 has it y)
 CONFIG_LWIP_MAX_SOCKETS=48
+CONFIG_LWIP_MAX_UDP_PCBS=64
+CONFIG_LWIP_DHCPS_MAX_STATION_NUM=64
+CONFIG_LWIP_SO_RCVBUF=y
 CONFIG_LWIP_IPV6=n
 CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
 
