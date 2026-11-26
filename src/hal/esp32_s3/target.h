@@ -43,6 +43,8 @@
 #define ENABLE_GFX
 // CrowPanel ST7262 panel + STC8H backlight (hal_display.c)
 #define ENABLE_DISPLAY
+// CrowPanel GT911 capacitive touch (hal_touch.c)
+#define ENABLE_TOUCH
 // #define ENABLE_POWER
 // #define ENABLE_LINK4
 // #define ENABLE_TIME_NTP

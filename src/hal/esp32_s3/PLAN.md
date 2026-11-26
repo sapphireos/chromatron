@@ -148,7 +148,11 @@ bus (HW-verified scan). Backlight is HW-verified working: single command byte
 on I2C, scale 0 (off) .. 0x10 (full) per the factory firmware boot command
 and its PWM() level table - NOT a 0-245 duty (the Lesson04 `250` is demo
 churn). The STC8H is bit-banged I2C: it ACKs at 400 kHz but ignores payloads
-there; run the bus at 100 kHz like the factory code does.
+there; run the bus at 100 kHz like the factory code does. After an ESP
+firmware reset the slave FSM is left mid-transaction and ACKs-then-ignores
+even at 100 kHz until it sees a run of clean STOP-terminated traffic -
+hal_display_v_init() does an address sweep first to resync it (HW-verified:
+write-without-sweep = dark panel, sweep-then-write = lit).
 
 ## Workstreams
 
