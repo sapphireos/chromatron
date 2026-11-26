@@ -53,7 +53,7 @@
 
 // DEBUG!
 // Turn this off for normal operation!
-// #define ENABLE_TRACE
+#define ENABLE_TRACE // bring-up: uncomment for production build
 
 
 // wifi

@@ -36,6 +36,7 @@
 // the bootloader runs before the scheduler, so it must use the bootloader
 // flash accessors: the spi_flash component routes reads through the mmap
 // layer, which allocates from the heap and dispatches through ipc.
+#include "bootloader_flash.h"
 #include "bootloader_flash_priv.h"
 #endif
 
@@ -523,9 +524,9 @@ void flash25_v_erase_chip( void ){
 void flash25_v_read_device_info( flash25_device_info_t *info ){
     
     #ifdef BOOTLOADER_BUILD
-    // IDF 5 / ESP32-S3 ROM no longer exports g_rom_flashchip; the raw-SPI
-    // read-device-id path for the loader is handled in loader_esp32_s3.
-    flash_id = 0;
+    // IDF 5 / ESP32-S3 ROM no longer exports g_rom_flashchip; read the
+    // raw device id through the bootloader flash accessor instead.
+    flash_id = bootloader_read_flash_id();
     #else
     esp_flash_read_id( NULL, &flash_id );
     #endif

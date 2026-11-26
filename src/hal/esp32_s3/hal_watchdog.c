@@ -49,15 +49,12 @@ void wdg_v_reset( void ){
 void wdg_v_enable( wdg_timeout_t8 timeout, wdg_flags_t8 flags ){
 
     #ifndef BOOTLOADER
-    // IDF 5: TWDT is initialized by startup code (CONFIG_ESP_TASK_WDT_INIT=y);
-    // reconfigure instead of init, then subscribe the calling task.
-    esp_task_wdt_config_t wdt_config = {
-        .timeout_ms = 8000,
-        .idle_core_mask = 0,
-        .trigger_panic = TRUE,
-    };
-
-    esp_task_wdt_reconfigure( &wdt_config );
+    // IDF 5: TWDT is initialized by startup code (CONFIG_ESP_TASK_WDT_INIT=y)
+    // with the idle tasks already subscribed. Do NOT esp_task_wdt_reconfigure()
+    // here: it unscribes the idle tasks (idle_core_mask = 0) while the
+    // compile-time idle hook keeps resetting them ("task not found" spam), and
+    // reconfiguring while the watchdog is live corrupts its entry list
+    // (idle-hook LoadProhibited crash loop). Just subscribe this task.
     esp_task_wdt_add( NULL );
     #endif
 }

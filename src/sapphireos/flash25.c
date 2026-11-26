@@ -118,6 +118,10 @@ uint32_t flash25_u32_read_capacity_from_info( void ){
 
                     capacity = 8388608;
                 }
+                else if( info.dev_id_2 == FLASH_DEV_ID2_WINBOND_128MBIT ){
+
+                    capacity = 16777216;
+                }
             }
 
             break;

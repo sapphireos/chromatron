@@ -104,6 +104,7 @@ typedef struct __attribute__((packed)){
 #define FLASH_DEV_ID2_CYPRESS_16MBIT    0x15
 #define FLASH_DEV_ID2_WINBOND_32MBIT    0x16
 #define FLASH_DEV_ID2_WINBOND_64MBIT    0x17
+#define FLASH_DEV_ID2_WINBOND_128MBIT   0x18
 
 /*
 ESP-12 Flash IDs:
