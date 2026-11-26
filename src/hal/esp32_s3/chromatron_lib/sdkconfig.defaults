@@ -35,3 +35,8 @@ CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
 # esp_lcd RGB panel: keep the ISR-driven bounce buffer path available for
 # PSRAM framebuffers (defaults are fine; listed for documentation)
 # CONFIG_LCD_ENABLE_IN_IRAM is not set
+
+# task watchdog: 30 s, not the 5 s default.  IDF5 flash-IPC bursts
+# (FFS/GC under raw-SPI access) can starve the IDLE task for seconds on
+# one core; classic ran 8 s on IDF4 where that never happened.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30

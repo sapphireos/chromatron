@@ -41,6 +41,8 @@
 #define ENABLE_USB_UDP_TRANSPORT
 #define ENABLE_FFS
 #define ENABLE_GFX
+// CrowPanel ST7262 panel + STC8H backlight (hal_display.c)
+#define ENABLE_DISPLAY
 // #define ENABLE_POWER
 // #define ENABLE_LINK4
 // #define ENABLE_TIME_NTP

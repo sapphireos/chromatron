@@ -34,6 +34,10 @@
 #include "init.h"
 #include "threading.h"
 
+#ifdef ENABLE_DISPLAY
+#include "hal_display.h"
+#endif
+
 
 void app_v_init( void ) __attribute__((weak));
 void libs_v_init( void ) __attribute__((weak));
@@ -99,6 +103,11 @@ void sapphire_main()
             libs_v_init();
         }
     }
+
+    #ifdef ENABLE_DISPLAY
+    // panel + backlight come up regardless of app mode (bring-up aid)
+    hal_display_v_init();
+    #endif
     
     sapphire_run();
 

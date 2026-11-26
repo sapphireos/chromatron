@@ -15,7 +15,13 @@ if("${TARGET}" STREQUAL "esp32s3")
     idf_build_set_property(COMPILE_OPTIONS "-DARP_TABLE_SIZE=64" APPEND)
     # Create idf::<target> and idf::freertos static libraries; additional
     # components are pulled in as needed based on the dependency tree
+    # idf_build_process() (unlike project()) does not auto-read
+    # sdkconfig.defaults, and SDKCONFIG_DEFAULTS passed via
+    # idf_build_set_property beforehand is reset by its own defaulting
+    # (__build_set_default) - it has to be an argument here.  With it, the
+    # checked-in sdkconfig is fully regenerable (delete it and rebuild).
     idf_build_process(esp32s3
+                    SDKCONFIG_DEFAULTS ${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults
                     COMPONENTS
                         freertos
                         esptool_py
