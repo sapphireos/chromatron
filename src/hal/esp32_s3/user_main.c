@@ -106,7 +106,12 @@ void sapphire_main()
 
         thread_core();
 
-        vTaskDelay( 1 / portTICK_PERIOD_MS );
+        // NOTE: do NOT write vTaskDelay(1 / portTICK_PERIOD_MS): with
+        // CONFIG_FREERTOS_HZ=100 that integer-divides to 0, the task never
+        // blocks, IDLE1 never runs, and the TWDT fires on IDLE1 every
+        // timeout. One tick (10 ms at 100 Hz) is coarser than the classic
+        // 1 ms but finer than the thread alarm granularity anyway.
+        vTaskDelay( 1 );
 
         // trace_printf( "%u\r\n", thread_u32_get_next_alarm_delta() );
 
