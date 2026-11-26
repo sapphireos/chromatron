@@ -39,29 +39,42 @@ void esp_task_wdt_isr_user_handler( void ){
     // ASSERT( 0 );
 }
 
+// IDF5 TWDT is task based and initialized by startup code
+// (CONFIG_ESP_TASK_WDT_INIT=y). SapphireOS calls wdg_v_reset() from its
+// init/FFS loops long before sys_v_init_watchdog() subscribes the scheduler
+// task; on classic IDF4 the TWDT did not exist yet at that point, so those
+// resets were harmless. On IDF5 they would flood the log with
+// "task not found", so track the subscription and no-op until enabled.
+static bool wdt_subscribed;
+
 void wdg_v_reset( void ){
 
     #ifndef BOOTLOADER
-    esp_task_wdt_reset();
+    if( wdt_subscribed ){
+
+        esp_task_wdt_reset();
+    }
     #endif
 }
 
 void wdg_v_enable( wdg_timeout_t8 timeout, wdg_flags_t8 flags ){
 
     #ifndef BOOTLOADER
-    // IDF 5: TWDT is initialized by startup code (CONFIG_ESP_TASK_WDT_INIT=y)
-    // with the idle tasks already subscribed. Do NOT esp_task_wdt_reconfigure()
-    // here: it unscribes the idle tasks (idle_core_mask = 0) while the
-    // compile-time idle hook keeps resetting them ("task not found" spam), and
-    // reconfiguring while the watchdog is live corrupts its entry list
-    // (idle-hook LoadProhibited crash loop). Just subscribe this task.
-    esp_task_wdt_add( NULL );
+    // Do NOT esp_task_wdt_reconfigure() here: it unscribes the idle tasks
+    // (idle_core_mask = 0) while the compile-time idle hook keeps resetting
+    // them ("task not found" spam), and reconfiguring while the watchdog is
+    // live corrupts its entry list (idle-hook LoadProhibited crash loop).
+    // Just subscribe this task.
+    esp_err_t err = esp_task_wdt_add( NULL );
+    // ESP_ERR_INVALID_STATE = already subscribed: still armed.
+    wdt_subscribed = ( err == ESP_OK || err == ESP_ERR_INVALID_STATE );
     #endif
 }
 
 void wdg_v_disable( void ){
 
     #ifndef BOOTLOADER
+    wdt_subscribed = false;
     esp_task_wdt_delete( NULL );
     #endif
 }
