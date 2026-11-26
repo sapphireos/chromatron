@@ -37,8 +37,12 @@
 
 #define HAL_CMD_RX_BUF_SIZE 256
 
-#define HAL_CMD_TXD GPIO_NUM_1
-#define HAL_CMD_RXD GPIO_NUM_3
+// ROM/debug UART routing per chip: classic ESP32 U0TXD/U0RXD = GPIO1/3;
+// ESP32-S3 U0TXD/U0RXD = GPIO43/44 (onboard USB-UART bridge). uart_set_pin
+// with these values is a no-op on both - the command UART must stay on the
+// ROM console routing, shared with trace output.
+#define HAL_CMD_TXD GPIO_NUM_43
+#define HAL_CMD_RXD GPIO_NUM_44
 
 void hal_cmd_usart_v_init( void );
 

@@ -37,7 +37,9 @@
 // TODO(wifi): enabled with the hal_wifi.c port (PLAN.md workstream 4)
 // #define ENABLE_WIFI
 #define ENABLE_NETWORK
-// #define ENABLE_USB_UDP_TRANSPORT
+// command UART: UDP-over-serial on the ROM/debug UART0 (shared with trace),
+// same arrangement as the classic ESP32 target.
+#define ENABLE_USB_UDP_TRANSPORT
 #define ENABLE_FFS
 #define ENABLE_GFX
 // #define ENABLE_POWER
