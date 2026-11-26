@@ -143,8 +143,12 @@ option (`ESP32S3_120M/`).
 | — | no status LEDs usable; no addressable-pixel connector |
 
 Co-MCU: STC8H1K28 on I2C @0x30 owns backlight (via MT9201 boost), buzzer,
-speaker amp, battery/charge ADCs. Backlight must be enabled through it (V1.2+:
-brightness 0–245 over I2C) before the panel shows anything.
+speaker amp, battery/charge ADCs; BM8563 RTC @0x51 and GT911 @0x5d share the
+bus (HW-verified scan). Backlight is HW-verified working: single command byte
+on I2C, scale 0 (off) .. 0x10 (full) per the factory firmware boot command
+and its PWM() level table - NOT a 0-245 duty (the Lesson04 `250` is demo
+churn). The STC8H is bit-banged I2C: it ACKs at 400 kHz but ignores payloads
+there; run the bus at 100 kHz like the factory code does.
 
 ## Workstreams
 

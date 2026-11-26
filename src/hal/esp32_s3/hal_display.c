@@ -70,7 +70,9 @@ static bool backlight_v_write( uint8_t level ){
 
     backlight_level = level;
 
-    esp_err_t err = i2c_master_transmit( backlight_dev, &level, 1,
+    uint8_t cmd = level;
+
+    esp_err_t err = i2c_master_transmit( backlight_dev, &cmd, 1,
                                          pdMS_TO_TICKS(I2C_TIMEOUT) );
 
     if( err != ESP_OK ){
@@ -205,7 +207,12 @@ void hal_display_v_init( void ){
         log_v_error_P( PSTR("backlight dev add failed") );
     }
 
-    // bring-up: what is actually on the bus (expect 0x30 STC8H, 0x5D GT911)
+    // HW-verified bring-up requirement: the STC8H's bit-banged I2C slave is
+    // left mid-transaction by a firmware reset and then ACKs but IGNORES all
+    // commands (frame format irrelevant) until it sees a run of clean
+    // STOP-terminated traffic.  An address sweep re-syncs it (~5 ms); only
+    // after it do the commands take effect.  Doubles as the bring-up scan
+    // (expect 0x30 STC8H, 0x51 BM8563 RTC, 0x5D GT911).
     for( uint8_t addr = 0x08; addr < 0x70; addr++ ){
 
         if( i2c_b_probe( addr ) ){
@@ -213,21 +220,6 @@ void hal_display_v_init( void ){
             log_v_info_P( PSTR("i2c: 0x%x ACK"), addr );
         }
     }
-
-    // candidate backlight sequences, in order of evidence; watch the panel
-    // and the trace between these attempts (200 ms apart)
-    backlight_v_write( DISPLAY_BACKLIGHT_DEFAULT );        // 0x10: factory boot cmd
-    vTaskDelay( pdMS_TO_TICKS(200) );
-
-    uint8_t reg_style[] = { 0x00, DISPLAY_BACKLIGHT_DEFAULT }; // [0x00,val] framing?
-    esp_err_t err2 = i2c_master_transmit( backlight_dev, reg_style,
-                                          sizeof(reg_style),
-                                          pdMS_TO_TICKS(I2C_TIMEOUT) );
-    log_v_info_P( PSTR("backlight [00 10]: %s"), esp_err_to_name(err2) );
-    vTaskDelay( pdMS_TO_TICKS(200) );
-
-    backlight_v_write( 0x05 );                              // lowest lit step?
-    vTaskDelay( pdMS_TO_TICKS(200) );
 
     backlight_v_write( DISPLAY_BACKLIGHT_DEFAULT );
 
