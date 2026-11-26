@@ -176,10 +176,10 @@ void hal_display_v_init( void ){
 
     hal_display_v_color_bars();
 
-    ESP_GOTO_ON_ERROR( esp_lcd_panel_disp_on_off( panel_handle, true ),
-                       err, TAG, "panel display on failed" );
-
-    // panel is streaming from the framebuffer now: light it up
+    // no DISP pin on this board (disp_gpio_num = -1): the RGB panel is
+    // "always on" and streams the framebuffer continuously after
+    // esp_lcd_panel_init, so esp_lcd_panel_disp_on_off would only return
+    // ESP_ERR_NOT_SUPPORTED. Light the panel via the STC8H backlight now.
     backlight_v_write( DISPLAY_BACKLIGHT_DEFAULT );
 
     log_v_info_P( PSTR("display up: %dx%d fb %p"), DISPLAY_H_RES,
