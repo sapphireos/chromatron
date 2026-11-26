@@ -92,12 +92,16 @@ Out of scope for now:
 
 ```
 src/hal/esp32_s3/
-├── esp-idf/                      # private IDF 5.3 artifacts for this HAL
-│   ├── idf_as_lib/build/**       # prebuilt esp32s3 archives (incl. esp_lcd)
-│   ├── components/               # needed headers + prebuilt blobs
-│   │   └── esp_wifi/lib/esp32s3/*.a      # when WiFi lands
-│   ├── esp32s3_chromatron.ld
-│   └── chromatron_build_s3.sh    # regeneration recipe from the v5.x fork
+├── esp-idf/                      # PRISTINE vendored ESP-IDF v5.3.2 release
+│   │                             #   source - zero modifications (git-clean);
+│   │                             #   components/esp_wifi/lib/esp32s3/*.a etc.
+│   │                             #   are consumed as-is from the stock tree
+├── chromatron_lib/               # idf_as_lib project (kept OUTSIDE the IDF
+│   │                             #   tree): build/** = prebuilt esp32s3
+│   │                             #   archives (incl. esp_lcd)
+├── esp32s3_chromatron.ld         # generated linker script (recipe step 5)
+├── chromatron_build_s3.sh        # regeneration recipe; IDF toolchain cache
+│                                 #   lives in .idf-tools/ here
 ├── hal_*.c/h                     # S3 HAL sources (no hal_pixel.c)
 ├── hal_display.c/h               # NEW: esp_lcd RGB panel + GT911 touch
 ├── settings.json                 # PROJ_NAME: hal_esp32_s3, fresh FWID
@@ -149,7 +153,7 @@ brightness 0–245 over I2C) before the panel shows anything.
 > end (size/nm/elf2image `--chip esp32s3`/checksum/CRC/kv-index scan/package —
 > full parity with the esp32 post-process output). Key placements: `.fwinfo` +
 > kv/service sections are FIRST in `.flash.text` (patched into
-> `esp-idf/esp32s3_chromatron.ld`; the patch is re-applied by
+> `src/hal/esp32_s3/esp32s3_chromatron.ld`; the patch is re-applied by
 > `chromatron_build_s3.sh` on regeneration), so `FW_INFO_ADDR = FW_LOAD_ADDR =
 > 0x42000020` (S3 flash MMU text origin, = FLASH_START 0x42000000 +
 > FW_INFO_ADDRESS 0x20 in target.h). Open runtime items before trusting
