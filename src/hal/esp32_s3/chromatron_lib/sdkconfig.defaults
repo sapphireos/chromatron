@@ -1,0 +1,32 @@
+# Chromatron overrides for the IDF 5.3.2 esp32s3 idf_as_lib build.
+# CrowPanel Advance 5" HMI: ESP32-S3-WROOM-1-N16R8.
+# See src/hal/esp32_s3/PLAN.md, "Key decisions" item 1, for why each line
+# is here (this is the whole 4.4-fork delta that survived the audit).
+
+CONFIG_IDF_TARGET="esp32s3"
+
+# flash: dio/40m matches the sapphiremake elf2image flags; the classic
+# U4WDH QIO workaround is irrelevant here but dio is the safe default and
+# must agree with the image header anyway
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+
+# 8 MB octal PSRAM (N16R8). 80M first; 120M is a later option (PLAN.md).
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# second-stage loader size fit (lesson from the 4.4 loader): compile all
+# ESP_LOGx strings out of the bootloader build
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+
+# lwip sizing: socket count kept FD_SETSIZE-safe, IPv6 off, ARP sizing
+# lives in the lwipopts.h overlay (no Kconfig for it on 5.3)
+CONFIG_LWIP_MAX_SOCKETS=48
+CONFIG_LWIP_IPV6=n
+CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
+
+# esp_lcd RGB panel: keep the ISR-driven bounce buffer path available for
+# PSRAM framebuffers (defaults are fine; listed for documentation)
+# CONFIG_LCD_ENABLE_IN_IRAM is not set
