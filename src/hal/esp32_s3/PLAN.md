@@ -134,26 +134,26 @@ Two overlapping layouts share the 16 MB part; they must be kept disjoint:
 * **IDF partition table** @ `0x8000` — shipped by the loader project
   (`src/bootloaders/loader_esp32_s3/partitions.csv` →
   `partition-table.espbin`, regenerate with
-  `esp-idf/components/partition_table/gen_esp32part.py`). Current table:
-  nvs 24 K @ 0x9000, phy 4 K @ 0xF000, **factory 1984 K @ 0x10000** (ends
-  0x200000). No coredump partition: the old IDF-singleapp-derived table put
-  one at 0x100000, *inside* the Sapphire FW slot, and sized factory 0xF0000
-  — the 1.15 MB LVGL image then tripped
+  `esp-idf/components/partition_table/gen_esp32part.py --offset 0x8000`).
+  Current table: nvs 24 K @ 0x9000, phy 4 K @ 0xF000, **factory 4032 K @
+  0x10000** (ends 0x400000). No coredump partition: the old
+  IDF-singleapp-derived table put one at 0x100000, *inside* the Sapphire FW
+  slot, and sized factory 0xF0000 — the 1.15 MB LVGL image then tripped
   `Image length N doesn't fit in partition length 983040`.
 * **Sapphire flash-FS** (`src/sapphireos/flash_fs_partitions.h`, sized from
-  `FLASH_FS_FIRMWARE_0_SIZE_KB` in target.h) — slot 0 starts at `0x1000` and
-  therefore *contains* the loader image (0x1000), the IDF table (0x8000) and
-  the factory app (0x10000). With the slot at **2 MB**: last 4 KB =
-  `BOOTLOADER_INFO_BLOCK` = `0x200000`; EEPROM/KV 128 K @ `0x201000`; file
-  system from `0x221000`.
+  `FLASH_FS_FIRMWARE_0_SIZE_KB` in target.h) — slot 0 starts at `0x1000`
+  and contains the IDF table (0x8000) and the factory app (0x10000); the
+  loader image itself lives at `0x0`, below the slot. With the slot at
+  **4 MB**: last 4 KB = `BOOTLOADER_INFO_BLOCK` = `0x400000`; EEPROM/KV
+  128 K @ `0x401000`; file system from `0x421000`.
 
 Invariants: factory partition end ≤ `BOOTLOADER_INFO_BLOCK`; app image ≤
 `FW_MAX_SIZE` (slot − 4 K, loader-enforced); nothing in the IDF table may
 reach EEPROM/FS start. Growing `FLASH_FS_FIRMWARE_0_SIZE_KB` moves the
 EEPROM/FS regions and loses persisted KV (wifi creds) — the 1 MB→2 MB bump
-moved EEPROM 0x101000→0x201000 (a ~1.15 MB app flashed against the old slot
-would sit on top of EEPROM and its own info block → silent boot loop:
-"Starting main app…" → RTC_SW_SYS_RST). Bootloader rebuild is mandatory
+moved EEPROM 0x101000→0x201000, 2 MB→4 MB moved it to 0x401000 (a ~1.15 MB
+app flashed against the old slot would sit on top of EEPROM and its own
+info block → silent boot loop: "Starting main app…" → RTC_SW_SYS_RST). Bootloader rebuild is mandatory
 after such a change (`loader.c` compiles these constants in).
 Reflash set after layout changes: `0x0 main.bin` (the S3 loader image
 replaces the whole 1st+2nd stage at 0x0 - NOT the classic 0x1000)

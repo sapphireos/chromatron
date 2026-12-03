@@ -1,0 +1,223 @@
+// <license>
+// 
+//     This file is part of the Sapphire Operating System.
+// 
+//     Copyright (C) 2013-2022  Jeremy Billheimer
+// 
+// 
+//     This program is free software: you can redistribute it and/or modify
+//     it under the terms of the GNU General Public License as published by
+//     the Free Software Foundation, either version 3 of the License, or
+//     (at your option) any later version.
+// 
+//     This program is distributed in the hope that it will be useful,
+//     but WITHOUT ANY WARRANTY; without even the implied warranty of
+//     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//     GNU General Public License for more details.
+// 
+//     You should have received a copy of the GNU General Public License
+//     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+// 
+// </license>
+
+// LVGL 9.3 port glue for the CrowPanel Advance 5" (see lv_port.h, lv_conf.h).
+// Partial-render model: LVGL draws into two PSRAM draw buffers and the flush
+// callback memcpy-copies complete areas into the panel framebuffer that the
+// RGB DMA scans continuously (hal_display.c).  Touch arrives through
+// hal_touch_b_get() polled at panel-refresh-independent rate by the GT911
+// thread; here it is sampled on demand by the indev read callback.
+
+// File-wide guard: the loader build compiles (never links) the HAL library
+// with the boot board include set, which lacks these IDF headers (same
+// pattern classic HAL uses for its BOOTLOADER-guarded files).  Must sit
+// after system.h (it includes target.h, where ENABLE_LVGL lives) - and the
+// IDF includes below must stay inside the guard: in the loader build the
+// boot target defines ESP32S3 but not ESP32, so bool.h takes its typedef
+// branch and collides with stdbool.h pulled in by any IDF header.
+#include "system.h"
+#if defined(ENABLE_LVGL) && !defined(BOOTLOADER)
+
+#include <stdlib.h>
+#include <string.h>
+
+#include <esp_timer.h>
+
+#include "config.h"
+#include "logging.h"
+#include "threading.h"
+#include "timers.h"
+
+#include "lvgl.h"
+
+#include "hal_display.h"
+#include "hal_touch.h"
+#include "lv_port.h"
+
+#ifdef ENABLE_LVGL
+
+// lv_timer_handler() period: LVGL docs ask for <= LV_DEF_REFR_PERIOD (33 ms)
+#define LVGL_HANDLER_MS           20
+
+// draw buffer height in rows (partial mode); x2 buffers, RGB565.
+// 800 * 60 * 2 = ~94 KB each, malloc() lands in PSRAM (SPIRAM_USE_MALLOC)
+#define LVGL_BUF_LINES            60
+
+static lv_display_t * disp;
+static lv_indev_t * indev;
+
+// last touched point: on release LVGL still wants the final coordinates
+static uint16_t last_x;
+static uint16_t last_y;
+
+static uint32_t lvgl_tick_ms( void ){
+
+    return (uint32_t)( esp_timer_get_time() / 1000 );
+}
+
+static void v_flush( lv_display_t * d, const lv_area_t * area, uint8_t * px_map ){
+
+    uint16_t * fb = hal_display_u16_framebuffer();
+    uint32_t w = (uint32_t)lv_area_get_width( area );
+
+    for( int32_t y = area->y1; y <= area->y2; y++ ){
+
+        memcpy( &fb[y * DISPLAY_H_RES + area->x1],
+                px_map + (uint32_t)( y - area->y1 ) * w * sizeof(uint16_t),
+                w * sizeof(uint16_t) );
+    }
+
+    lv_display_flush_ready( d );
+}
+
+static void v_touch_read( lv_indev_t * d, lv_indev_data_t * data ){
+
+    uint16_t x;
+    uint16_t y;
+
+    if( hal_touch_b_get( &x, &y ) ){
+
+        last_x = x;
+        last_y = y;
+
+        data->state = LV_INDEV_STATE_PRESSED;
+    }
+    else{
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
+
+    data->point.x = last_x;
+    data->point.y = last_y;
+}
+
+static void v_count_btn_cb( lv_event_t * e ){
+
+    uint32_t * count = lv_event_get_user_data( e );
+    lv_obj_t * label = lv_obj_get_child( lv_event_get_target( e ), 0 );
+
+    (*count)++;
+
+    lv_label_set_text_fmt( label, "%d", ( int )*count );
+}
+
+static void v_dimmer_cb( lv_event_t * e ){
+
+    hal_display_v_backlight( (uint8_t)lv_slider_get_value(
+                                 lv_event_get_target( e ) ) );
+}
+
+// bring-up demo: title, click counter, backlight slider (proves rendering,
+// hit-testing and the HAL wiring end to end)
+static void v_build_ui( void ){
+
+    lv_obj_t * scr = lv_screen_active();
+    lv_obj_set_style_bg_color( scr, lv_color_hex( 0x10141f ), 0 );
+
+    lv_obj_t * title = lv_label_create( scr );
+    lv_label_set_text( title, "CrowPanel \xc2\xb7 LVGL 9.3" );
+    lv_obj_set_style_text_font( title, &lv_font_montserrat_24, 0 );
+    lv_obj_align( title, LV_ALIGN_TOP_MID, 0, 40 );
+
+    static uint32_t count;
+
+    lv_obj_t * btn = lv_button_create( scr );
+    lv_obj_set_size( btn, 200, 80 );
+    lv_obj_align( btn, LV_ALIGN_CENTER, 0, -20 );
+    lv_obj_add_event_cb( btn, v_count_btn_cb, LV_EVENT_CLICKED, &count );
+
+    lv_obj_t * btn_label = lv_label_create( btn );
+    lv_label_set_text( btn_label, "0" );
+    lv_obj_center( btn_label );
+
+    lv_obj_t * slider = lv_slider_create( scr );
+    lv_obj_set_size( slider, 400, 24 );
+    lv_obj_align( slider, LV_ALIGN_BOTTOM_MID, 0, -60 );
+    lv_slider_set_range( slider, 0, DISPLAY_BACKLIGHT_MAX );
+    lv_slider_set_value( slider, hal_display_u8_backlight(), LV_ANIM_OFF );
+    lv_obj_add_event_cb( slider, v_dimmer_cb, LV_EVENT_VALUE_CHANGED, 0 );
+
+    lv_obj_t * dim_label = lv_label_create( scr );
+    lv_label_set_text( dim_label, "backlight" );
+    lv_obj_align( dim_label, LV_ALIGN_BOTTOM_MID, 0, -30 );
+}
+
+static PT_THREAD( lvgl_thread( pt_t *pt, void * state ) )
+{
+PT_BEGIN( pt );
+
+    while(1){
+
+        thread_v_set_alarm( thread_u32_get_alarm() + LVGL_HANDLER_MS );
+        THREAD_WAIT_WHILE( pt, thread_b_alarm_set() );
+
+        lv_timer_handler();
+    }
+
+PT_END( pt );
+}
+
+void hal_lvgl_v_init( void ){
+
+    lv_init();
+
+    lv_tick_set_cb( lvgl_tick_ms );
+
+    disp = lv_display_create( DISPLAY_H_RES, DISPLAY_V_RES );
+    lv_display_set_color_format( disp, LV_COLOR_FORMAT_RGB565 );
+
+    uint32_t buf_size = DISPLAY_H_RES * LVGL_BUF_LINES * sizeof(uint16_t);
+
+    void * buf1 = malloc( buf_size );
+    void * buf2 = malloc( buf_size );
+
+    if( buf1 == 0 || buf2 == 0 ){
+
+        log_v_error_P( PSTR("lvgl: draw buffer alloc failed") );
+
+        return;
+    }
+
+    lv_display_set_buffers( disp, buf1, buf2, buf_size,
+                            LV_DISPLAY_RENDER_MODE_PARTIAL );
+    lv_display_set_flush_cb( disp, v_flush );
+
+    indev = lv_indev_create();
+    lv_indev_set_type( indev, LV_INDEV_TYPE_POINTER );
+    lv_indev_set_read_cb( indev, v_touch_read );
+
+    v_build_ui();
+
+    // paint the first frame now so the UI replaces the colour bars
+    // immediately instead of after the first thread slot
+    lv_timer_handler();
+
+    thread_t_create( lvgl_thread,
+                     PSTR("lvgl"),
+                     0,
+                     0 );
+
+    log_v_info_P( PSTR("lvgl: %dx%d ready"), DISPLAY_H_RES, DISPLAY_V_RES );
+}
+
+#endif // ENABLE_LVGL
+
+#endif // ENABLE_LVGL && !BOOTLOADER
