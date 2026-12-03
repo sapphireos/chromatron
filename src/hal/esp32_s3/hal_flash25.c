@@ -40,6 +40,17 @@
 #include "bootloader_flash_priv.h"
 #endif
 
+// flash erase/program disables the MMU cache, which on the ESP32-S3 also
+// blacks out PSRAM: the RGB panel DMA streaming the PSRAM framebuffer
+// starves mid-frame (screen flicker/rolling lines during file-system
+// access).  Realign the scan when each op completes.  The loader build has
+// no panel (hal_display.c is an empty TU there), so stub it out.
+#if !defined(BOOTLOADER) && defined(ENABLE_DISPLAY)
+#include "hal_display.h"
+#else
+static inline void hal_display_v_resync_after_flash_op( void ){}
+#endif
+
 #ifdef ENABLE_FFS
 
 static uint32_t flash_id;
@@ -91,7 +102,12 @@ static int spi_write( uint32_t address, uint32_t *ptr, uint32_t size ){
     #ifdef BOOTLOADER
     return 0;
     #else
-    return spi_flash_write( address, ptr, size );
+    int err = spi_flash_write( address, ptr, size );
+
+    // program disabled cache/PSRAM: realign the LCD DMA (no-op in loader)
+    hal_display_v_resync_after_flash_op();
+
+    return err;
     #endif
 }
 
@@ -506,6 +522,10 @@ void flash25_v_erase_4k( uint32_t address ){
 
         flash_erase_time = elapsed;
     }
+
+    // erase was the longest cache/PSRAM blackout of them all (tens of ms):
+    // realign the LCD DMA (no-op in loader)
+    hal_display_v_resync_after_flash_op();
 }
 
 // erase the entire array

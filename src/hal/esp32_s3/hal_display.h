@@ -59,6 +59,14 @@ uint16_t * hal_display_u16_framebuffer( void );
 void hal_display_v_fill( uint16_t rgb565 );
 void hal_display_v_color_bars( void );
 
+// resync the RGB DMA scan after a flash op (erase/program): those disable
+// the cache, which on the S3 also blacks out PSRAM, starving the framebuffer
+// DMA mid-frame (visible as flicker/rolling lines).  Call when the flash op
+// completes; the restart is deferred to the next VSYNC (cheap, idempotent).
+// (The IDF static lib is built without CONFIG_LCD_RGB_RESTART_IN_VSYNC, so
+// this must be invoked by hand - see hal_flash25.c.)
+void hal_display_v_resync_after_flash_op( void );
+
 #endif // ENABLE_DISPLAY
 
 #endif // _HAL_DISPLAY_H

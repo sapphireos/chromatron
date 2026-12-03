@@ -109,24 +109,115 @@ static void v_touch_read( lv_indev_t * d, lv_indev_data_t * data ){
     data->point.y = last_y;
 }
 
-static void v_count_btn_cb( lv_event_t * e ){
-
-    uint32_t * count = lv_event_get_user_data( e );
-    lv_obj_t * label = lv_obj_get_child( lv_event_get_target( e ), 0 );
-
-    (*count)++;
-
-    lv_label_set_text_fmt( label, "%d", ( int )*count );
-}
-
 static void v_dimmer_cb( lv_event_t * e ){
 
     hal_display_v_backlight( (uint8_t)lv_slider_get_value(
                                  lv_event_get_target( e ) ) );
 }
 
-// bring-up demo: title, click counter, backlight slider (proves rendering,
-// hit-testing and the HAL wiring end to end)
+// ---------------------------------------------------------------------------
+// demo screen: 3 vertical bar meters (left), 2x2 stat grid (center),
+// 2 vertical sliders (right: backlight + signal gain).  The bars/numbers are
+// fed from simulated sensors (integer lv_trigo_sin walk, no float) scaled by
+// the gain slider; the dimmer cell mirrors the real HAL backlight level.
+// Fixed coords on purpose - FLEX/GRID layouts are off in lv_conf.h (size).
+
+#define DEMO_BARS       3
+#define DEMO_METER_MAX  100
+
+static lv_obj_t * meter_bar[DEMO_BARS];
+static lv_obj_t * meter_val[DEMO_BARS];
+static lv_obj_t * dimmer_val;
+static lv_obj_t * gain_slider;
+
+static void v_demo_timer_cb( lv_timer_t * t ){
+
+    static uint16_t phase;
+
+    phase += 5;
+
+    int32_t gain = lv_slider_get_value( gain_slider );
+
+    for( int i = 0; i < DEMO_BARS; i++ ){
+
+        // 0..100 sine walk, 120 deg apart per meter
+        int32_t raw = 50 + ( lv_trigo_sin( (int16_t)(phase * 3 + i * 120) ) / 20 );
+
+        int32_t val = ( raw * gain ) / 100;
+
+        lv_bar_set_value( meter_bar[i], val, LV_ANIM_ON );
+        lv_label_set_text_fmt( meter_val[i], "%d", ( int )val );
+    }
+
+    // mirror the actual HAL backlight, not the slider position: proves the
+    // round trip even if the STC8H ignores a write
+    lv_label_set_text_fmt( dimmer_val, "%d",
+                           ( int )( ( hal_display_u8_backlight() * 100 ) /
+                                    DISPLAY_BACKLIGHT_MAX ) );
+}
+
+static void v_meter_build( lv_obj_t * scr, int index ){
+
+    lv_obj_t * bar = lv_bar_create( scr );
+    lv_bar_set_orientation( bar, LV_BAR_ORIENTATION_VERTICAL );
+    lv_bar_set_range( bar, 0, DEMO_METER_MAX );
+    lv_obj_set_size( bar, 36, 300 );
+    lv_obj_align( bar, LV_ALIGN_LEFT_MID, 30 + index * 60, 0 );
+    meter_bar[index] = bar;
+}
+
+static void v_stat_cell( lv_obj_t * scr, int index, const char * caption,
+                         lv_obj_t ** value_out ){
+
+    // 2x2 grid: cells 180x140, 20 px apart, between the bars and sliders
+    static const int16_t x_of[4] = { 230, 430, 230, 430 };
+    static const int16_t y_of[4] = { 100, 100, 260, 260 };
+
+    lv_obj_t * cell = lv_obj_create( scr );
+    lv_obj_set_size( cell, 180, 140 );
+    lv_obj_align( cell, LV_ALIGN_TOP_LEFT, x_of[index], y_of[index] );
+    lv_obj_set_style_bg_color( cell, lv_color_hex( 0x1b2233 ), 0 );
+    lv_obj_set_style_radius( cell, 10, 0 );
+    lv_obj_set_style_border_width( cell, 0, 0 );
+    lv_obj_set_style_pad_all( cell, 0, 0 );
+    lv_obj_set_scrollbar_mode( cell, LV_SCROLLBAR_MODE_OFF );
+
+    lv_obj_t * cap = lv_label_create( cell );
+    lv_label_set_text( cap, caption );
+    lv_obj_align( cap, LV_ALIGN_TOP_MID, 0, 12 );
+
+    lv_obj_t * val = lv_label_create( cell );
+    lv_label_set_text( val, "0" );
+    lv_obj_set_style_text_font( val, &lv_font_montserrat_24, 0 );
+    lv_obj_align( val, LV_ALIGN_BOTTOM_MID, 0, -16 );
+
+    *value_out = val;
+}
+
+static lv_obj_t * v_vslider_build( lv_obj_t * scr, int32_t x_off,
+                                   int32_t max, int32_t value,
+                                   const char * caption,
+                                   lv_event_cb_t cb ){
+
+    lv_obj_t * slider = lv_slider_create( scr );
+    lv_slider_set_orientation( slider, LV_SLIDER_ORIENTATION_VERTICAL );
+    lv_obj_set_size( slider, 28, 300 );
+    lv_obj_align( slider, LV_ALIGN_RIGHT_MID, x_off, 0 );
+    lv_slider_set_range( slider, 0, max );
+    lv_slider_set_value( slider, value, LV_ANIM_OFF );
+
+    if( cb ){
+
+        lv_obj_add_event_cb( slider, cb, LV_EVENT_VALUE_CHANGED, 0 );
+    }
+
+    lv_obj_t * cap = lv_label_create( scr );
+    lv_label_set_text( cap, caption );
+    lv_obj_align( cap, LV_ALIGN_BOTTOM_RIGHT, x_off + 14, -20 );
+
+    return slider;
+}
+
 static void v_build_ui( void ){
 
     lv_obj_t * scr = lv_screen_active();
@@ -135,29 +226,26 @@ static void v_build_ui( void ){
     lv_obj_t * title = lv_label_create( scr );
     lv_label_set_text( title, "CrowPanel \xc2\xb7 LVGL 9.3" );
     lv_obj_set_style_text_font( title, &lv_font_montserrat_24, 0 );
-    lv_obj_align( title, LV_ALIGN_TOP_MID, 0, 40 );
+    lv_obj_align( title, LV_ALIGN_TOP_MID, 0, 24 );
 
-    static uint32_t count;
+    for( int i = 0; i < DEMO_BARS; i++ ){
 
-    lv_obj_t * btn = lv_button_create( scr );
-    lv_obj_set_size( btn, 200, 80 );
-    lv_obj_align( btn, LV_ALIGN_CENTER, 0, -20 );
-    lv_obj_add_event_cb( btn, v_count_btn_cb, LV_EVENT_CLICKED, &count );
+        v_meter_build( scr, i );
+    }
 
-    lv_obj_t * btn_label = lv_label_create( btn );
-    lv_label_set_text( btn_label, "0" );
-    lv_obj_center( btn_label );
+    v_stat_cell( scr, 0, "METER 1", &meter_val[0] );
+    v_stat_cell( scr, 1, "METER 2", &meter_val[1] );
+    v_stat_cell( scr, 2, "METER 3", &meter_val[2] );
+    v_stat_cell( scr, 3, "DIMMER %", &dimmer_val );
 
-    lv_obj_t * slider = lv_slider_create( scr );
-    lv_obj_set_size( slider, 400, 24 );
-    lv_obj_align( slider, LV_ALIGN_BOTTOM_MID, 0, -60 );
-    lv_slider_set_range( slider, 0, DISPLAY_BACKLIGHT_MAX );
-    lv_slider_set_value( slider, hal_display_u8_backlight(), LV_ANIM_OFF );
-    lv_obj_add_event_cb( slider, v_dimmer_cb, LV_EVENT_VALUE_CHANGED, 0 );
+    // right edge: backlight (drives the STC8H) + simulated-signal gain
+    v_vslider_build( scr, -120, DISPLAY_BACKLIGHT_MAX,
+                     hal_display_u8_backlight(), "DIM", v_dimmer_cb );
 
-    lv_obj_t * dim_label = lv_label_create( scr );
-    lv_label_set_text( dim_label, "backlight" );
-    lv_obj_align( dim_label, LV_ALIGN_BOTTOM_MID, 0, -30 );
+    gain_slider = v_vslider_build( scr, -48, DEMO_METER_MAX, 80,
+                                   "GAIN", 0 );
+
+    lv_timer_create( v_demo_timer_cb, 100, 0 );
 }
 
 static PT_THREAD( lvgl_thread( pt_t *pt, void * state ) )

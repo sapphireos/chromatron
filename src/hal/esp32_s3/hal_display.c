@@ -235,4 +235,15 @@ err:
     log_v_error_P( PSTR("display init failed") );
 }
 
+void hal_display_v_resync_after_flash_op( void ){
+
+    // sets an internal flag only; the actual DMA restart happens in the
+    // next VSYNC handler (IDF: realigns the scan after cache/PSRAM got
+    // disabled by a flash op - see esp_lcd_panel_rgb.h)
+    if( panel_handle ){
+
+        esp_lcd_rgb_panel_restart( panel_handle );
+    }
+}
+
 #endif // ENABLE_DISPLAY
