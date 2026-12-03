@@ -42,6 +42,10 @@
 #include "hal_touch.h"
 #endif
 
+#ifdef ENABLE_LVGL
+#include "lv_port.h"
+#endif
+
 
 void app_v_init( void ) __attribute__((weak));
 void libs_v_init( void ) __attribute__((weak));
@@ -116,6 +120,11 @@ void sapphire_main()
     #ifdef ENABLE_TOUCH
     // after display: same I2C bus, resync sweep already done there
     hal_touch_v_init();
+    #endif
+
+    #ifdef ENABLE_LVGL
+    // after display + touch: drives both (framebuffer flush, pointer indev)
+    hal_lvgl_v_init();
     #endif
     
     sapphire_run();

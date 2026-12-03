@@ -45,6 +45,9 @@
 #define ENABLE_DISPLAY
 // CrowPanel GT911 capacitive touch (hal_touch.c)
 #define ENABLE_TOUCH
+// LVGL 9.3 UI stack (lv_port.c): renders into the display framebuffer,
+// GT911 as pointer input, lv_timer_handler on a 20 ms OS thread
+#define ENABLE_LVGL
 // #define ENABLE_POWER
 // #define ENABLE_LINK4
 // #define ENABLE_TIME_NTP
@@ -117,7 +120,18 @@
 // virtual fs
 #define FS_MAX_VIRTUAL_FILES 32
 
-#define FLASH_FS_FIRMWARE_0_SIZE_KB     1024
+// Firmware slot 0 (flash_fs_partitions.h: starts at 0x1000; the slot
+// contains the factory app at 0x10000; the loader image itself lives at 0x0,
+// below the slot).
+// 4 MB (FW_MAX_SIZE 4092 K, BOOTLOADER_INFO_BLOCK 0x400000): room to grow
+// past the LVGL 9.3 app (~1 MB).  History: 1 MB put the app tail over
+// BOOTLOADER_INFO_BLOCK (was 0x10F000) and EEPROM (was 0x110000); 2 MB fit
+// the first LVGL image.  MUST stay >= app image size + 4K info block, and
+// the factory partition in src/bootloaders/loader_esp32_s3/partitions.csv
+// must cover [0x10000, BOOTLOADER_INFO_BLOCK) = 0x3F0000.  NOTE: changing
+// this moves the EEPROM (KV) and file-system regions - persisted KV (wifi
+// creds) is lost on move.
+#define FLASH_FS_FIRMWARE_0_SIZE_KB     4096
 #define FLASH_FS_FIRMWARE_1_SIZE_KB     0
 #define FLASH_FS_FIRMWARE_2_SIZE_KB     0
 #define FLASH_FS_EEPROM_SIZE_KB     	128

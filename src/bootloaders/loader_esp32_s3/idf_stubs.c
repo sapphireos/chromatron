@@ -277,24 +277,11 @@ esp_err_t esp_flash_erase_sector( esp_flash_t * chip, uint32_t sector ){
     return bootloader_flash_erase_sector( sector );
 }
 
-// hal_wifi references the coredump partition (app only code, never reached in
-// the bootloader). Keeping esp_partition.c out of the link also keeps the
-// esp_flash api and the mmap layer out with it.
-const esp_partition_t * esp_partition_find_first( esp_partition_type_t type, esp_partition_subtype_t subtype, const char * label ){
-
-    return NULL;
-}
-
-esp_err_t esp_partition_read( const esp_partition_t * partition, size_t src_addr, void * dst_addr, size_t size ){
-
-    return ESP_ERR_NOT_SUPPORTED;
-}
-
-esp_err_t esp_partition_erase_range( const esp_partition_t * partition, size_t offset, size_t size ){
-
-    return ESP_ERR_NOT_SUPPORTED;
-}
-
+// esp_partition_find_first/read/erase_range stubs removed: the link now
+// carries libesp_partition.a for real (bootloader_support needs
+// esp_partition_table_verify, which drags partition.c in anyway), and the
+// duplicate strong definitions collided with it. hal_wifi (the original
+// reason for these stubs) no longer compiles into the loader build at all.
 esp_err_t spi_flash_mmap( size_t src_addr, size_t size, spi_flash_mmap_memory_t memory, const void ** out_ptr, spi_flash_mmap_handle_t * out_handle ){
 
     return ESP_ERR_NOT_SUPPORTED;

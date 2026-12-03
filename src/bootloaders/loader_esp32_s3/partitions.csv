@@ -1,10 +1,18 @@
 # ESP32-S3 (CrowPanel Advance 5, 16MB flash) partition table for the
-# Sapphire boot loader build. Mirrors src/bootloaders/loader_esp32's layout,
-# with the factory app partition grown for the 16MB part. The Sapphire
-# loader protocol only needs the factory app partition at 0x10000
-# (FW_SPI_START_OFFSET); nvs/phy_init/coredump keep IDF tooling happy.
+# Sapphire boot loader build. The Sapphire loader protocol only needs the
+# factory app partition at 0x10000 (FW_SPI_START_OFFSET); nvs/phy_init keep
+# IDF tooling happy.
+#
+# INVARIANT (see src/hal/esp32_s3/target.h FLASH_FS comments): the
+# Sapphire FW slot 0 spans [0x1000, 0x1000 + FLASH_FS_FIRMWARE_0_SIZE_KB KB]
+# and holds this factory app (0x10000); its last 4 KB is
+# BOOTLOADER_INFO_BLOCK (0x400000), which no IDF partition may touch.
+# (The loader image itself lives at 0x0, below the slot.)
+# Hence: factory = [0x10000, 0x400000) = 0x3F0000.  EEPROM/KV starts at
+# 0x401000 and the flash-FS beyond it - keep every partition below that
+# (the old IDF coredump partition at 0x100000 sat inside the FW slot -
+# removed).
 # Name,   Type, SubType, Offset,  Size,  Flags
 nvs,      data, nvs,     0x9000,  0x6000,
 phy_init, data, phy,     0xf000,  0x1000,
-factory,  app,  factory, 0x10000, 0xF0000,
-coredump, data, coredump,0x100000,0x10000,
+factory,  app,  factory, 0x10000, 0x3F0000,

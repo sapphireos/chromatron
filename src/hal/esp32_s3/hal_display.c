@@ -35,7 +35,9 @@
 #include "hal_boards.h"
 #include "hal_i2c.h"
 
-#ifdef ENABLE_DISPLAY
+// not linked into the loader build, but the HAL library still compiles
+// for the boot board (fewer IDF include dirs): stay empty under BOOTLOADER
+#if defined(ENABLE_DISPLAY) && !defined(BOOTLOADER)
 
 #include "driver/i2c_master.h"
 #include "esp_check.h"

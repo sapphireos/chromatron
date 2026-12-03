@@ -49,8 +49,10 @@
 
 #define TOUCH_POLL_MS             20
 
-// raw controller coords are stored as-is; mapping (swap/mirror) is settled
-// at bring-up by corner-touch verification before any UI consumes them
+// raw controller coords map 1:1 onto panel pixels (HW-verified four-corner
+// sweep: TL(12,18) TR(791,14) BR(773,472) BL(26,473), center(371,237) - no
+// swap, no mirror; the LGFX reference's width-x/y-height transform is that
+// library's convention, not this panel's)
 static volatile uint16_t touch_x;
 static volatile uint16_t touch_y;
 static volatile uint8_t touch_count;

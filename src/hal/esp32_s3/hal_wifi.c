@@ -20,7 +20,12 @@
 // 
 // </license>
 
+// File-wide guard: the loader build compiles (never links) the HAL library
+// with the boot board include set, which lacks these IDF headers (same
+// pattern classic HAL uses for its BOOTLOADER-guarded files).  Must sit
+// after system.h: it includes target.h, where ENABLE_WIFI is defined.
 #include "system.h"
+#if defined(ENABLE_WIFI) && !defined(BOOTLOADER)
 #include "config.h"
 #include "wifi.h"
 #include "threading.h"
@@ -1654,3 +1659,4 @@ bool wifi_b_attached( void ){
 
 #endif
 
+#endif // ENABLE_WIFI && !BOOTLOADER
