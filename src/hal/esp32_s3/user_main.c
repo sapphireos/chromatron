@@ -113,19 +113,39 @@ void sapphire_main()
     }
 
     #ifdef ENABLE_DISPLAY
-    // panel + backlight come up regardless of app mode (bring-up aid)
-    hal_display_v_init();
+    // panel + backlight come up on a normal boot regardless of app mode
+    // (bring-up aid).  NOT in SapphireOS safe mode (unexpected reset /
+    // recovery counter): the OS runs reduced there (KV optional entries
+    // dropped, signals disabled, a commanded shutdown reboots immediately)
+    // so the panel stack is pure waste and crash surface (internal-RAM
+    // bounce buffers, LVGL draw buffers, extra tasks, I2C traffic).  A
+    // prior build proved the downside the hard way: display ENOMEM in a
+    // crash-loop boot went on to NULL-deref in the LVGL flush and
+    // bootlooped the device.
+    if( sys_u8_get_mode() != SYS_MODE_SAFE ){
+
+        hal_display_v_init();
+    }
+    else{
+
+        trace_printf("safe mode: display/touch/LVGL skipped\r\n");
+    }
     #endif
 
     #ifdef ENABLE_TOUCH
-    // after display: same I2C bus, resync sweep already done there
-    hal_touch_v_init();
+    // after display: same I2C bus, resync sweep already done there;
+    // likewise skipped in safe mode (see display note)
+    if( sys_u8_get_mode() != SYS_MODE_SAFE ){
+
+        hal_touch_v_init();
+    }
     #endif
 
     #ifdef ENABLE_LVGL
     // after display + touch: drives both (framebuffer flush, pointer indev)
-    // skipped when the panel failed to come up (e.g. bounce ENOMEM): the
-    // LVGL thread would then only burn cycles flushing into NULL
+    // skipped when the panel failed to come up OR was intentionally left
+    // down (safe mode): the LVGL thread would only burn cycles flushing
+    // into NULL
     if( hal_display_b_ready() ){
 
         hal_lvgl_v_init();
