@@ -1,0 +1,20 @@
+diff --git a/components/spi_flash/spi_flash_chip_generic.c b/components/spi_flash/spi_flash_chip_generic.c
+index b459dd4940..c9b58d4a11 100644
+--- a/components/spi_flash/spi_flash_chip_generic.c
++++ b/components/spi_flash/spi_flash_chip_generic.c
+@@ -825,7 +825,14 @@ esp_err_t spi_flash_common_set_io_mode(esp_flash_t *chip, esp_flash_wrsr_func_t
+ esp_err_t spi_flash_chip_generic_suspend_cmd_conf(esp_flash_t *chip)
+ {
+     // chips which support auto-suspend
+-    if (chip->chip_id >> 16 != 0x20 && chip->chip_id >> 16 != 0xa1) {
++    // local patch (s3 port): 0x46 added.  get_caps() in this very file
++    // grants SPI_FLASH_CHIP_CAP_SUSPEND to 0x46 parts ("XMC-D"), but this
++    // whitelist forgot them, so enabling CONFIG_SPI_FLASH_AUTO_SUSPEND with
++    // our 0x464018 flash made spi_flash_device_initialize() fail the boot.
++    // The 0x46 silicon matches the sus_conf below (SUS = SR2.7 read via
++    // RDSR2 35h, suspend 75h, resume 7Ah) and the board flash datasheet AC
++    // table (tSUS 20 us) - see sdkconfig.defaults for the full check.
++    if (chip->chip_id >> 16 != 0x20 && chip->chip_id >> 16 != 0xa1 && chip->chip_id >> 16 != 0x46) {
+         ESP_EARLY_LOGE(TAG, "The flash you use doesn't support auto suspend, only \'XMC\' is supported");
+         return ESP_ERR_NOT_SUPPORTED;
+     }

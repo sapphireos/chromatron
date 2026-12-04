@@ -18,6 +18,12 @@
 # definition from chromatron_lib/CMakeLists.txt, NOT by editing
 # components/lwip/port/include/lwipopts.h.
 #
+# The ONE place where vanilla IDF genuinely cannot work unmodified (the
+# 0x46 flash auto-suspend whitelist bug, see idf_patches/0001-*.patch) is
+# handled the same way: the diff is tracked in idf_patches/, and
+# chromatron_lib/build-esp32s3.sh applies it before the build and reverts
+# it on exit - the IDF tree is patched only while building, never after.
+#
 # Run this script to (re)generate chromatron_lib/build/** and the linker
 # script.
 
@@ -38,8 +44,10 @@ if [ ! -f "$IDF/components/lwip/port/include/lwipopts.h" ]; then
     rm -rf "$TMP"
 fi
 
-# 2) keep the IDF tree pristine: undo any leftover ARP overlay from the
-#    pre-move recipe (which sed-edited lwipopts.h in place).
+# 2) keep the IDF tree pristine: revert any idf_patches/ leftover (e.g. a
+#    build killed before its revert trap ran) and undo any leftover ARP
+#    overlay from the pre-move recipe (which sed-edited lwipopts.h in place).
+"$HERE/idf_patches.sh" revert || true
 if [ -d "$IDF/.git" ] || git -C "$IDF" rev-parse --git-dir >/dev/null 2>&1; then
     git -C "$IDF" checkout -- components/lwip/port/include/lwipopts.h 2>/dev/null || true
 fi

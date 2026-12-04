@@ -21,10 +21,12 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 # cache ENABLED through erase/program (hardware suspends the flash op around
 # every cache/PSRAM access, e.g. the LCD bounce ISRs), which is what kills
 # the display glitching: no more multi-ms cache-disable blackouts.
-# Requires the one-line whitelist patch in
-# esp-idf/components/spi_flash/spi_flash_chip_generic.c (sus_setup rejects
-# 0x46 even though get_caps accepts it - upstream inconsistency; without the
-# patch the boot aborts in spi_flash_device_initialize).
+# Requires the tracked one-line whitelist patch
+# idf_patches/0001-spi_flash-auto-suspend-whitelist-0x46.patch (applied
+# automatically around the lib build by build-esp32s3.sh): the driver's
+# sus_setup rejects 0x46 even though get_caps accepts it - upstream
+# inconsistency; without the patch the boot aborts in
+# spi_flash_device_initialize).
 CONFIG_SPI_FLASH_AUTO_SUSPEND=y
 # datasheet tSUS = 20 us max; must be >= that, 30 keeps margin without
 # padding every suspend/resume cycle
