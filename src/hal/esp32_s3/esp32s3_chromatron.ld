@@ -112,7 +112,7 @@ REGION_ALIAS("default_rodata_seg", drom0_0_seg);
          ".flash_rodata_dummy section must be placed at the beginning of the rodata segment.")
 /* Automatically generated file; DO NOT EDIT */
 /* Espressif IoT Development Framework Linker Script */
-/* Generated from: /home/agent/sandbox/src/hal/esp32_s3/chromatron_lib/build/esp-idf/esp_system/ld/sections.ld.in */
+/* Generated from: /home/jeremy/JEREMY/SAPPHIRE/chromatron/src/hal/esp32_s3/chromatron_lib/build/esp-idf/esp_system/ld/sections.ld.in */
 
 /*
  * SPDX-FileCopyrightText: 2021 Espressif Systems (Shanghai) CO LTD

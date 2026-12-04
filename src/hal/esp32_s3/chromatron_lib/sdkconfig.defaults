@@ -5,6 +5,13 @@
 
 CONFIG_IDF_TARGET="esp32s3"
 
+# cpu: 240 MHz must be the boot default.  sapphire's
+# cpu_v_set_clock_speed_high() routes through esp_pm_configure(), which is a
+# stub returning ESP_ERR_NOT_SUPPORTED unless CONFIG_PM_ENABLE=y; enabling PM
+# would bring DFS PLL-switch jitter (see hal_cpu.c clock notes), so instead
+# IDF itself boots straight to 240 and the pm calls stay harmless no-ops.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
 # flash: dio/40m matches the sapphiremake elf2image flags; the classic
 # U4WDH QIO workaround is irrelevant here but dio is the safe default and
 # must agree with the image header anyway

@@ -274,9 +274,12 @@ void cpu_v_set_clock_speed_low( void ){
 
     pm_config.light_sleep_enable = FALSE;
 
-    esp_pm_configure( &pm_config );    
+    esp_err_t err = esp_pm_configure( &pm_config );
 
-    trace_printf("Setting frequency to %d MHz...\n", pm_config.max_freq_mhz);
+    // without CONFIG_PM_ENABLE esp_pm_configure is a stub: the clock never
+    // moves.  Report the actual frequency so the trace cannot lie.
+    trace_printf("Setting frequency to %d MHz: err %d actual %d MHz...\n",
+                 pm_config.max_freq_mhz, err, esp_clk_cpu_freq() / 1000000 );
 }
 
 void cpu_v_set_clock_speed_high( void ){
@@ -292,9 +295,12 @@ void cpu_v_set_clock_speed_high( void ){
 
     pm_config.light_sleep_enable = FALSE;
 
-    esp_pm_configure( &pm_config );    
+    esp_err_t err = esp_pm_configure( &pm_config );
 
-    trace_printf("Setting frequency to %d MHz...\n", pm_config.max_freq_mhz);
+    // see note above: with CONFIG_PM_ENABLE=n the 240 MHz target comes from
+    // sdkconfig (CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240) at boot, not from here.
+    trace_printf("Setting frequency to %d MHz: err %d actual %d MHz...\n",
+                 pm_config.max_freq_mhz, err, esp_clk_cpu_freq() / 1000000 );
 }
 
 uint32_t cpu_u32_get_clock_speed( void ){

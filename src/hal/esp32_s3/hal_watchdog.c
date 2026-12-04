@@ -74,7 +74,13 @@ void wdg_v_enable( wdg_timeout_t8 timeout, wdg_flags_t8 flags ){
 void wdg_v_disable( void ){
 
     #ifndef BOOTLOADER
-    wdt_subscribed = false;
-    esp_task_wdt_delete( NULL );
+    // sapphire_i8_init() calls sys_v_disable_watchdog() on every boot, long
+    // before wdg_v_enable() subscribes us; esp_task_wdt_delete() on an
+    // un-subscribed task logs "task not found" (IDF task_wdt delete_entry).
+    if( wdt_subscribed ){
+
+        wdt_subscribed = false;
+        esp_task_wdt_delete( NULL );
+    }
     #endif
 }
