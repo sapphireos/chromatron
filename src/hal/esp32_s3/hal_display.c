@@ -52,13 +52,48 @@ static const char *TAG = "display";
 #define DISPLAY_PIXCLK_HZ           ( 16 * 1000 * 1000 )
 
 // DMA bounce buffer height in lines (internal DMA-capable RAM:
-// DISPLAY_H_RES * N * 2 bytes); refills are ISR-driven
-#define DISPLAY_BOUNCE_LINES        10
+// DISPLAY_H_RES * N * 2 bytes, two buffers); refills are ISR-driven.
+// 30 lines, not the IDF-minimum 10: the bounce scheme copies the whole
+// PSRAM framebuffer at frame rate (~29 MB/s at 16 MHz pclk - most of
+// practical octal-PSRAM read bandwidth, with XIP code fetch and LVGL on
+// top), so the panel lives near the PSRAM bandwidth ceiling.  Flash ops
+// are now bus-suspended (auto suspend + XIP-from-PSRAM) but their command
+// issues / status polls still hold MSPI for short windows; a 10-line
+// buffer only tolerates ~0.5 ms of PSRAM stall per refill before the LCD
+// FIFO underruns.  30 lines tolerates ~1.5 ms.  Cost: 2 x 48 KB of
+// contiguous internal DMA RAM, allocated when the panel comes up - after
+// WiFi, so it needs CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL >= 192 KB (the
+// malloc-immune internal reserve) or the alloc fails with ENOMEM and the
+// display stays down.
+#define DISPLAY_BOUNCE_LINES        30
+
+// Bounce-refill ISR latency notes:
+// The bounce fill runs in the LCD EOF ISR (lcd_rgb_panel_eof_handler ->
+// memcpy from PSRAM framebuffer).  esp_lcd registers it WITHOUT
+// ESP_INTR_FLAG_IRAM unless CONFIG_LCD_RGB_ISR_IRAM_SAFE, so the ISR lives
+// in flash and stops running whenever the cache is disabled - with a PSRAM
+// framebuffer + XiP, a cache blackout while the panel is streaming underruns
+// it.  On this build nothing disables the cache anymore: FlashFS/WiFi/NVS
+// erase-write-read all go through auto-suspend + XIP-from-PSRAM, which keep
+// the cache on.  The residue this depth buys tolerance for is different:
+// MSPI suspend/resume arbitration windows during long erases (tSUS per
+// round) and the simple bandwidth fact that the EOF ISR must copy
+// DISPLAY_H_RES*N*2 bytes from PSRAM within one refill period while the
+// whole system (XIP code, LVGL, WiFi) reads the same PSRAM.
+// Do NOT "fix" this by enabling CONFIG_LCD_RGB_ISR_IRAM_SAFE here: it pulls
+// CONFIG_PM_ENABLE (DFS PLL-switch jitter - see hal_cpu.c clock notes) and
+// on this board the IRAM-safe path with a PSRAM framebuffer crashed in
+// esp_lcd_panel_rgb.c (bounce buffer vs cache-coherency handling).
 
 static esp_lcd_panel_handle_t panel_handle;
 static uint16_t * framebuffer;
 static uint8_t backlight_level;
 static i2c_master_dev_handle_t backlight_dev;
+
+// set once the panel + framebuffer are live; consumers (LVGL port) must
+// not touch the framebuffer before this - a failed init (e.g. bounce
+// buffer ENOMEM) leaves framebuffer NULL
+static bool display_ready;
 
 // i2c_v_write() drops the esp_err_t, which leaves backlight failures
 // invisible on the console - talk to the master driver directly here and
@@ -228,11 +263,18 @@ void hal_display_v_init( void ){
     log_v_info_P( PSTR("display up: %dx%d fb %p"), DISPLAY_H_RES,
                   DISPLAY_V_RES, framebuffer );
 
+    display_ready = true;
+
     return;
 
 err:
 
     log_v_error_P( PSTR("display init failed") );
+}
+
+bool hal_display_b_ready( void ){
+
+    return display_ready;
 }
 
 void hal_display_v_resync_after_flash_op( void ){

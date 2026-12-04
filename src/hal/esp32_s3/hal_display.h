@@ -46,6 +46,10 @@
 // init: PSRAM framebuffer + panel + backlight on + colour-bar test pattern
 void hal_display_v_init( void );
 
+// true once hal_display_v_init() completed successfully; false after a
+// failed init (framebuffer stays NULL - do not draw)
+bool hal_display_b_ready( void );
+
 // backlight level: 0 = off, DISPLAY_BACKLIGHT_MAX = full; higher clamped
 void hal_display_v_backlight( uint8_t brightness );
 

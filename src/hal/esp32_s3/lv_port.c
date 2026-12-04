@@ -77,6 +77,15 @@ static uint32_t lvgl_tick_ms( void ){
 static void v_flush( lv_display_t * d, const lv_area_t * area, uint8_t * px_map ){
 
     uint16_t * fb = hal_display_u16_framebuffer();
+
+    if( fb == NULL ){
+
+        // display init failed (e.g. bounce-buffer ENOMEM): drop flushed
+        // areas instead of memcpy'ing into a NULL framebuffer
+        lv_display_flush_ready( d );
+        return;
+    }
+
     uint32_t w = (uint32_t)lv_area_get_width( area );
 
     for( int32_t y = area->y1; y <= area->y2; y++ ){

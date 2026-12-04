@@ -59,6 +59,12 @@ CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
 CONFIG_SPIRAM_RODATA=y
 
+# keep >= 192 KB of internal RAM immune to PSRAM-preferring malloc(): the
+# RGB panel's bounce buffers (2 x 48 KB contiguous, internal DMA caps) are
+# allocated after WiFi has taken its internal chunks, and without this
+# reserve the contiguous blocks no longer exist (ENOMEM, display down).
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=196608
+
 # second-stage loader size fit (lesson from the 4.4 loader): compile all
 # ESP_LOGx strings out of the bootloader build
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y

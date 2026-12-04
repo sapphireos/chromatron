@@ -124,7 +124,12 @@ void sapphire_main()
 
     #ifdef ENABLE_LVGL
     // after display + touch: drives both (framebuffer flush, pointer indev)
-    hal_lvgl_v_init();
+    // skipped when the panel failed to come up (e.g. bounce ENOMEM): the
+    // LVGL thread would then only burn cycles flushing into NULL
+    if( hal_display_b_ready() ){
+
+        hal_lvgl_v_init();
+    }
     #endif
     
     sapphire_run();
