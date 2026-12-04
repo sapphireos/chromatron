@@ -55,8 +55,15 @@
 
 #ifdef ENABLE_LVGL
 
-// lv_timer_handler() period: LVGL docs ask for <= LV_DEF_REFR_PERIOD (33 ms)
-#define LVGL_HANDLER_MS           20
+// lv_timer_handler() period: LVGL docs ask for <= LV_DEF_REFR_PERIOD (33 ms);
+// 10 ms additionally services the 10 ms indev read timer (touch latency,
+// see hal_lvgl_v_init) on time
+#define LVGL_HANDLER_MS           10
+
+// indev read timer period (press-edge detection): LVGL 9.3 creates it at
+// LV_DEF_REFR_PERIOD and has no lv_indev_set_period(); we reprogram the
+// timer directly. Matches TOUCH_POLL_MS in hal_touch.c.
+#define LVGL_INDEV_READ_MS        10
 
 // draw buffer height in rows (partial mode); x2 buffers, RGB565.
 // 800 * 60 * 2 = ~94 KB each, malloc() lands in PSRAM (SPIRAM_USE_MALLOC)
@@ -300,6 +307,13 @@ void hal_lvgl_v_init( void ){
     indev = lv_indev_create();
     lv_indev_set_type( indev, LV_INDEV_TYPE_POINTER );
     lv_indev_set_read_cb( indev, v_touch_read );
+
+    // touch latency (Tier A): read the 10 ms-fresh hal_touch cache every
+    // 10 ms instead of the default LV_DEF_REFR_PERIOD (33 ms) - a press is
+    // noticed ~11 ms (avg) earlier. lv_timer_handler() runs every
+    // LVGL_HANDLER_MS so it services this on time.
+    lv_timer_set_period( lv_indev_get_read_timer( indev ),
+                         LVGL_INDEV_READ_MS );
 
     v_build_ui();
 

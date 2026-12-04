@@ -47,7 +47,11 @@
 #define GT911_POINT_STRIDE        8
 #define GT911_MAX_POINTS          5
 
-#define TOUCH_POLL_MS             20
+// Poll every 10 ms = 1 OS tick (FREERTOS_HZ=100). Matches the GT911's own
+// ~10 ms scan refresh, so the poll almost never waits for fresh data: press
+// edges reach LVGL ~10 ms earlier than the old 20 ms poll. Cost is one
+// 1-byte status read (~0.5 ms on the 100 kHz bus) per poll.
+#define TOUCH_POLL_MS             10
 
 // raw controller coords map 1:1 onto panel pixels (HW-verified four-corner
 // sweep: TL(12,18) TR(791,14) BR(773,472) BL(26,473), center(371,237) - no
