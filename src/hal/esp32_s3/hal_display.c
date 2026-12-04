@@ -237,13 +237,23 @@ err:
 
 void hal_display_v_resync_after_flash_op( void ){
 
-    // sets an internal flag only; the actual DMA restart happens in the
-    // next VSYNC handler (IDF: realigns the scan after cache/PSRAM got
-    // disabled by a flash op - see esp_lcd_panel_rgb.h)
-    if( panel_handle ){
-
-        esp_lcd_rgb_panel_restart( panel_handle );
-    }
+    // No-op since the auto-suspend build (CONFIG_SPI_FLASH_AUTO_SUSPEND).
+    //
+    // Era note: flash ops used to disable the cache/PSRAM (SPI0) for their
+    // whole duration, the RGB DMA streaming the PSRAM framebuffer starved
+    // mid-frame, and the DMA had to be realigned afterwards - the IDF vsync
+    // handler consumed the flag by restarting the frame from the top.
+    //
+    // With auto suspend the cache/PSRAM stay live through every erase and
+    // program (hardware suspends the flash chip around each SPI0 access),
+    // so nothing starves anymore - and the restart itself is now the only
+    // visible artifact: esp_lcd_rgb_panel_restart() force-restarts the scan
+    // at the next VSYNC_END, once per flash write/erase.  That per-op frame
+    // jump is the "glitch" on a healthy pipeline: the mitigation became the
+    // disease.  Call sites in hal_flash25.c stay; if auto suspend is ever
+    // disabled again, restore the body to:  if( panel_handle ){
+    // esp_lcd_rgb_panel_restart( panel_handle ); }
+    (void)0;
 }
 
 #endif // ENABLE_DISPLAY

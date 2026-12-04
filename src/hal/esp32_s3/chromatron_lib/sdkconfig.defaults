@@ -12,6 +12,24 @@ CONFIG_IDF_TARGET="esp32s3"
 # IDF itself boots straight to 240 and the pm calls stay harmless no-ops.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 
+# flash auto suspend: our flash reports ID 0x464018 (the board ships the
+# XMC/Winbond-compatible 0x46 part, not 0xEF).  IDF's generic get_caps()
+# grants SPI_FLASH_CHIP_CAP_SUSPEND to 0x46 parts, and the silicon matches
+# Espressif's four preconditions (SUS = SR2 bit7 read via RDSR2-35h, suspend
+# 75h / resume 7Ah, non-erasing addresses readable while suspended, tSUS
+# 20 us in the AC table).  With this on the driver keeps the flash/PSRAM
+# cache ENABLED through erase/program (hardware suspends the flash op around
+# every cache/PSRAM access, e.g. the LCD bounce ISRs), which is what kills
+# the display glitching: no more multi-ms cache-disable blackouts.
+# Requires the one-line whitelist patch in
+# esp-idf/components/spi_flash/spi_flash_chip_generic.c (sus_setup rejects
+# 0x46 even though get_caps accepts it - upstream inconsistency; without the
+# patch the boot aborts in spi_flash_device_initialize).
+CONFIG_SPI_FLASH_AUTO_SUSPEND=y
+# datasheet tSUS = 20 us max; must be >= that, 30 keeps margin without
+# padding every suspend/resume cycle
+CONFIG_SPI_FLASH_SUSPEND_TSUS_VAL_US=30
+
 # flash: dio/40m matches the sapphiremake elf2image flags; the classic
 # U4WDH QIO workaround is irrelevant here but dio is the safe default and
 # must agree with the image header anyway
@@ -23,6 +41,23 @@ CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
+
+# XIP from PSRAM: move .text (FETCH_INSTRUCTIONS) and .rodata (RODATA) out
+# of flash into PSRAM at startup.  On the S3 the flash AND octal PSRAM share
+# the one MSPI bus, so during a FlashFS erase/program the RGB panel DMA that
+# streams the PSRAM framebuffer contends for MSPI - that bus contention is
+# the flicker, and auto-suspend alone does not remove it (auto-suspend frees
+# MSPI for reads, but the reads the CPU/LCD then issue are for *instructions
+# and rodata that live in flash*, so they collide with the very op being
+# suspended and thrash it).  With XiP, those instruction/rodata fetches come
+# from PSRAM instead, so the flash operation is left alone to complete and
+# the panel stops starving.  Pairs with CONFIG_SPI_FLASH_AUTO_SUSPEND below:
+# together the doc's "code executing during flash operations can continue
+# normally" path.  Costs ~0.9 MB PSRAM (text+rodata copy) + boot time to
+# copy it; plenty of headroom in 8 MB.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=y
 
 # second-stage loader size fit (lesson from the 4.4 loader): compile all
 # ESP_LOGx strings out of the bootloader build
