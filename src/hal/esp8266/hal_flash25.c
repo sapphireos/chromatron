@@ -30,9 +30,12 @@
 
 #ifdef ENABLE_COPROCESSOR
 #include "coprocessor.h"
-
-static bool use_coproc;
 #endif
+
+// declared unconditionally: the flash_fs_on_coproc KV entry below takes its
+// address in every build, but it is only assigned when a coprocessor is
+// present, so it reads false otherwise
+static bool use_coproc;
 
 #ifdef ENABLE_FFS
 

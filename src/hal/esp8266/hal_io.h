@@ -29,8 +29,9 @@
 #include "io_intf.h"
 #include "cpu.h"
 
-#ifdef ENABLE_COPROCESSOR
-
+// pin map is board wiring, not a coprocessor feature: defined unconditionally so
+// it is also available in the bootloader build, where target.h undefines
+// ENABLE_COPROCESSOR but lib_battery still references these via CLASSIC_BTN_*
 #define IO_PIN_0_GPIO       0 // PA4
 #define IO_PIN_1_XCK        1 // PC5
 #define IO_PIN_2_TXD        2 // PC7
@@ -51,8 +52,6 @@
 #define IO_PIN_COUNT        15
 
 #define IO_PIN_DEBUG        IO_PIN_PWM_1
-
-#endif
 
 void io_v_set_esp_led( bool state );
 
