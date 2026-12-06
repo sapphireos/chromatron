@@ -6,6 +6,7 @@ __pycache__
 *.egg
 *.egg-info
 *.whl
-toolchains/
+# extracted toolchain trees; the checked-in archives beside them must stay tracked
+toolchains/*
+!toolchains/*.tar.xz
 tools/
-toolchains-compressed/

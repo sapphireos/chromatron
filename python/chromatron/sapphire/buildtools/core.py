@@ -123,7 +123,8 @@ SETTINGS_DIR                = os.path.dirname(os.path.abspath(settings.__file__)
 SETTINGS_FILE               = 'settings.json'
 DATA_DIR                    = firmware_package.data_dir()
 MASTER_HASH_DB_FILE         = os.path.join(DATA_DIR, 'kv_hashes.json')
-# toolchains are vendored in the repo's toolchains/ dir; builds run from the repo root
+# toolchains are vendored in the repo's toolchains/ dir; builds run from the repo root.
+# The .tar.xz archives are checked in alongside the trees they extract to.
 TOOLS_DIR                   = os.path.join(os.getcwd(), 'toolchains')
 LIB_INIT_FILENAME           = '__libs.c'
 FX_COMPILER_COMMAND         = 'chromatron compile'
@@ -203,6 +204,70 @@ def get_tools():
             raise Exception("no decompressor available")
 
     os.chdir(cwd)
+
+def ensure_toolchain( cc ):
+    """
+    Toolchains are checked in as .tar.xz archives in TOOLS_DIR and extracted
+    next to them the first time a build needs one, so a fresh clone can build
+    without a separate install step.
+
+    No-op unless cc resolves inside TOOLS_DIR and the compiler is missing, so
+    this costs one isfile() once a toolchain is already extracted.
+    """
+
+    if not cc:
+        return False
+
+    tools = os.path.abspath( TOOLS_DIR )
+    cc = os.path.abspath( cc )
+
+    # host compilers ("gcc" for the SIM target) and any explicit CC override in
+    # a settings.json live outside TOOLS_DIR: there is nothing to extract
+    if not cc.startswith( tools + os.sep ):
+        return False
+
+    name = os.path.relpath( cc, tools ).split( os.sep )[0]
+    target = os.path.join( tools, name )
+
+    if os.path.isfile( cc ):
+        return False
+
+    archive = os.path.join( tools, name + '.tar.xz' )
+
+    if not os.path.isfile( archive ):
+        # no archive for it: let the compiler check below report the problem
+        return False
+
+    logging.info( "extracting toolchain %s" % (name) )
+
+    # stage next to the target and move into place in one step, so a concurrent
+    # build never observes a half-written toolchain
+    staging = os.path.join( tools, '.staging-%s-%d' % (name, os.getpid()) )
+
+    if os.path.exists( staging ):
+        shutil.rmtree( staging )
+
+    try:
+
+        os.makedirs( staging )
+
+        # the archives are first party and store <name>/... at the top level
+        with tarfile.open( archive, 'r:xz' ) as tar:
+            tar.extractall( path=staging, filter='tar' )
+
+        if not os.path.isdir( os.path.join( staging, name ) ):
+            raise Exception( "%s does not contain a %s/ directory" % ( archive, name ) )
+
+        if not os.path.exists( target ):
+            # loses the race to a concurrent build: drop ours, theirs is fine
+            os.rename( os.path.join( staging, name ), target )
+
+        return True
+
+    finally:
+
+        if os.path.exists( staging ):
+            shutil.rmtree( staging )
 
 def run_command(cmd, tofile=False, tolog=True, log_status=True):
     # run a command and return (exit status, output)
@@ -504,6 +569,9 @@ class Builder(object):
 
             except KeyError:
                 settings['FULL_NAME'] = 'unknown'
+
+        # extract the archived toolchain if this is a fresh clone
+        ensure_toolchain( settings["CC"] )
 
         # fail here rather than once per source file if the compiler isn't
         # installed: the host toolchain isn't covered by --install_build_tools
