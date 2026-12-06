@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+set -e
+
 sapphiremake -p sapphire -p hal_xmega128a4u -p lib_coprocessor -p coprocessor -c
 sapphiremake -p sapphire -p hal_xmega128a4u -p lib_coprocessor -p coprocessor -t coprocessor
 

@@ -123,7 +123,8 @@ SETTINGS_DIR                = os.path.dirname(os.path.abspath(settings.__file__)
 SETTINGS_FILE               = 'settings.json'
 DATA_DIR                    = firmware_package.data_dir()
 MASTER_HASH_DB_FILE         = os.path.join(DATA_DIR, 'kv_hashes.json')
-TOOLS_DIR                   = os.path.join(DATA_DIR, 'tools')
+# toolchains are vendored in the repo's tools/ dir; builds run from the repo root
+TOOLS_DIR                   = os.path.join(os.getcwd(), 'tools')
 LIB_INIT_FILENAME           = '__libs.c'
 FX_COMPILER_COMMAND         = 'chromatron compile'
 FX4_COMPILER_COMMAND        = 'fx4'
