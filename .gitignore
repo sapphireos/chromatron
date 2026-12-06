@@ -6,3 +6,6 @@ __pycache__
 *.egg
 *.egg-info
 *.whl
+toolchains/
+tools/
+toolchains-compressed/
