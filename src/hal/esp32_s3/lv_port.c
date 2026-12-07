@@ -52,6 +52,10 @@
 #include "hal_display.h"
 #include "hal_touch.h"
 #include "lv_port.h"
+#include "wifi.h"
+#ifdef ENABLE_TIME_NTP
+#include "time_ntp.h"
+#endif
 
 #ifdef ENABLE_LVGL
 
@@ -141,10 +145,16 @@ static void v_dimmer_cb( lv_event_t * e ){
 #define DEMO_BARS       3
 #define DEMO_METER_MAX  100
 
+// bottom status bar (ntp time + wifi state); demo widgets are laid out
+// above it (STATUS_BAR_H/2 up from center)
+#define STATUS_BAR_H    40
+
 static lv_obj_t * meter_bar[DEMO_BARS];
 static lv_obj_t * meter_val[DEMO_BARS];
 static lv_obj_t * dimmer_val;
 static lv_obj_t * gain_slider;
+static lv_obj_t * status_time;
+static lv_obj_t * status_wifi;
 
 static void v_demo_timer_cb( lv_timer_t * t ){
 
@@ -172,13 +182,70 @@ static void v_demo_timer_cb( lv_timer_t * t ){
                                     DISPLAY_BACKLIGHT_MAX ) );
 }
 
+// 1 Hz status bar update: ntp time of day (tz-adjusted, "--:--:--" until
+// synced) + wifi state.  Runs on the lvgl thread like all lv_* calls.
+static void v_status_timer_cb( lv_timer_t * t ){
+
+#ifdef ENABLE_TIME_NTP
+    if( ntp_b_is_sync() ){
+
+        ntp_ts_t now = ntp_t_local_now();
+        uint32_t tod = now.seconds % 86400;
+
+        lv_label_set_text_fmt( status_time, "%02u:%02u:%02u",
+                               tod / 3600, ( tod % 3600 ) / 60, tod % 60 );
+    }
+#endif
+
+#ifdef ENABLE_WIFI
+    if( wifi_b_ap_mode() ){
+
+        lv_label_set_text( status_wifi, "wifi: AP" );
+    }
+    else if( wifi_b_connected() ){
+
+        char ssid[WIFI_SSID_LEN];
+        wifi_v_get_ssid( ssid );
+
+        lv_label_set_text_fmt( status_wifi, "%s  %d dBm",
+                               ssid, ( int )wifi_i8_rssi() );
+    }
+    else{
+
+        lv_label_set_text( status_wifi, "wifi: down" );
+    }
+#else
+    ( void )t;
+#endif
+}
+
+static void v_status_bar_build( lv_obj_t * scr ){
+
+    lv_obj_t * bar = lv_obj_create( scr );
+    lv_obj_set_size( bar, LV_PCT( 100 ), STATUS_BAR_H );
+    lv_obj_align( bar, LV_ALIGN_BOTTOM_MID, 0, 0 );
+    lv_obj_set_style_bg_color( bar, lv_color_hex( 0x1b2233 ), 0 );
+    lv_obj_set_style_radius( bar, 0, 0 );
+    lv_obj_set_style_border_width( bar, 0, 0 );
+    lv_obj_set_style_pad_all( bar, 0, 0 );
+    lv_obj_set_scrollbar_mode( bar, LV_SCROLLBAR_MODE_OFF );
+
+    status_time = lv_label_create( bar );
+    lv_label_set_text( status_time, "--:--:--" );
+    lv_obj_align( status_time, LV_ALIGN_LEFT_MID, 16, 0 );
+
+    status_wifi = lv_label_create( bar );
+    lv_label_set_text( status_wifi, "wifi: ..." );
+    lv_obj_align( status_wifi, LV_ALIGN_RIGHT_MID, -16, 0 );
+}
+
 static void v_meter_build( lv_obj_t * scr, int index ){
 
     lv_obj_t * bar = lv_bar_create( scr );
     lv_bar_set_orientation( bar, LV_BAR_ORIENTATION_VERTICAL );
     lv_bar_set_range( bar, 0, DEMO_METER_MAX );
     lv_obj_set_size( bar, 36, 300 );
-    lv_obj_align( bar, LV_ALIGN_LEFT_MID, 30 + index * 60, 0 );
+    lv_obj_align( bar, LV_ALIGN_LEFT_MID, 30 + index * 60, -( STATUS_BAR_H / 2 ) );
     meter_bar[index] = bar;
 }
 
@@ -187,7 +254,7 @@ static void v_stat_cell( lv_obj_t * scr, int index, const char * caption,
 
     // 2x2 grid: cells 180x140, 20 px apart, between the bars and sliders
     static const int16_t x_of[4] = { 230, 430, 230, 430 };
-    static const int16_t y_of[4] = { 100, 100, 260, 260 };
+    static const int16_t y_of[4] = { 80, 80, 240, 240 };
 
     lv_obj_t * cell = lv_obj_create( scr );
     lv_obj_set_size( cell, 180, 140 );
@@ -218,7 +285,7 @@ static lv_obj_t * v_vslider_build( lv_obj_t * scr, int32_t x_off,
     lv_obj_t * slider = lv_slider_create( scr );
     lv_slider_set_orientation( slider, LV_SLIDER_ORIENTATION_VERTICAL );
     lv_obj_set_size( slider, 28, 300 );
-    lv_obj_align( slider, LV_ALIGN_RIGHT_MID, x_off, 0 );
+    lv_obj_align( slider, LV_ALIGN_RIGHT_MID, x_off, -( STATUS_BAR_H / 2 ) );
     lv_slider_set_range( slider, 0, max );
     lv_slider_set_value( slider, value, LV_ANIM_OFF );
 
@@ -229,7 +296,7 @@ static lv_obj_t * v_vslider_build( lv_obj_t * scr, int32_t x_off,
 
     lv_obj_t * cap = lv_label_create( scr );
     lv_label_set_text( cap, caption );
-    lv_obj_align( cap, LV_ALIGN_BOTTOM_RIGHT, x_off + 14, -20 );
+    lv_obj_align( cap, LV_ALIGN_BOTTOM_RIGHT, x_off + 14, -20 - STATUS_BAR_H );
 
     return slider;
 }
@@ -261,6 +328,10 @@ static void v_build_ui( void ){
     gain_slider = v_vslider_build( scr, -48, DEMO_METER_MAX, 80,
                                    "GAIN", 0 );
 
+    v_status_bar_build( scr );
+    v_status_timer_cb( 0 ); // paint immediately, don't wait for the first tick
+
+    lv_timer_create( v_status_timer_cb, 1000, 0 );
     lv_timer_create( v_demo_timer_cb, 100, 0 );
 }
 

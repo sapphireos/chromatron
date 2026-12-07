@@ -50,7 +50,9 @@
 #define ENABLE_LVGL
 // #define ENABLE_POWER
 // #define ENABLE_LINK4
-// #define ENABLE_TIME_NTP
+// NTP clock: sapphireos ntp/sntp stack (pool.ntp.org default, auto-starts
+// once the IP is up); feeds the LVGL status bar clock (lv_port.c)
+#define ENABLE_TIME_NTP
 // #define ENABLE_LEGACY_VM
 // battery reporting lives on the STC8H co-MCU ADCs, not ESP GPIOs
 // #define ENABLE_BATTERY
