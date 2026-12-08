@@ -382,7 +382,12 @@ uint8_t coproc_u8_issue(
 		return 0;
 	}
 
-	if( opcode == OPCODE_FW_ERASE ){
+	// note: flash25 erase is fire-and-forget on the coprocessor,
+	// so the erase wait time lands on the following commands'
+	// response window; give erase and write the long timeout.
+	if( ( opcode == OPCODE_FW_ERASE ) ||
+	    ( opcode == OPCODE_IO_FLASH25_ERASE ) ||
+	    ( opcode == OPCODE_IO_FLASH25_WRITE ) ){
 
 		receive_timeout = COPROC_ERASE_TIMEOUT;
 	}
