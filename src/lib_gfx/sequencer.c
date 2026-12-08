@@ -40,6 +40,8 @@ static uint8_t seq_current_step;
 
 static bool seq_running;
 
+static bool seq_enabled = FALSE;
+
 static uint16_t seq_interval_time;
 static uint16_t seq_random_time_min;
 static uint16_t seq_random_time_max;
@@ -110,6 +112,7 @@ KV_SECTION_META kv_meta_t seq_info_kv[] = {
 
 	{ CATBUS_TYPE_UINT8,    0, KV_FLAGS_PERSIST,    &seq_current_step,     &_vmseq_kv_handler, "seq_current_step" },
 	{ CATBUS_TYPE_BOOL,     0, KV_FLAGS_READ_ONLY, 	&seq_running,     	   0,                  "seq_running" },
+	{ CATBUS_TYPE_BOOL,     0, KV_FLAGS_PERSIST, 	&seq_enabled,     	   0,                  "seq_enable" },
 
 	{ CATBUS_TYPE_UINT16,   0, KV_FLAGS_PERSIST, 	&seq_interval_time,    0,                  "seq_interval_time" },
 	{ CATBUS_TYPE_UINT16,   0, KV_FLAGS_PERSIST, 	&seq_random_time_min,  0,                  "seq_random_time_min" },
@@ -213,6 +216,12 @@ static void vm_sync_v_unhold( void ){
 }
 
 static int8_t _run_program( char progname[FFS_FILENAME_LEN] ){
+
+	// sequencer disabled, do not run any programs
+	if( !seq_enabled ){
+
+		return -5;
+	}
 
 	// if progname is empty:
 	if( progname[0] == 0 ){
@@ -374,7 +383,7 @@ PT_THREAD( vm_sequencer_thread( pt_t *pt, void *state ) )
 {
 PT_BEGIN( pt );
 
-	THREAD_WAIT_WHILE( pt, seq_time_mode == SEQ_TIME_MODE_STOPPED );
+	THREAD_WAIT_WHILE( pt, ( seq_time_mode == SEQ_TIME_MODE_STOPPED ) || !seq_enabled );
 
 	// run startup program, if available
 	if( !vm_sync_b_is_synced() ){
@@ -405,8 +414,8 @@ PT_BEGIN( pt );
 
 		seq_running = FALSE;
 
-		THREAD_WAIT_WHILE( pt, 
-			( seq_time_mode == SEQ_TIME_MODE_STOPPED ) &&
+		THREAD_WAIT_WHILE( pt,
+			( ( seq_time_mode == SEQ_TIME_MODE_STOPPED ) || !seq_enabled ) &&
 			( !vm_sync_b_is_follower() ) &&
 			!sys_b_is_shutting_down() );
 
@@ -507,9 +516,10 @@ PT_BEGIN( pt );
 	    thread_v_set_alarm( tmr_u32_get_system_time_ms() + 1000 );
 
 	    while( ( ( seq_time_mode == SEQ_TIME_MODE_INTERVAL ) ||
-	    	     ( seq_time_mode == SEQ_TIME_MODE_RANDOM ) ) && 
+	    	     ( seq_time_mode == SEQ_TIME_MODE_RANDOM ) ) &&
 	    	   ( !vm_sync_b_is_follower() ) &&
-			   ( seq_time_remaining > 0 ) ){
+			   ( seq_time_remaining > 0 ) &&
+			   ( seq_enabled ) ){
 
 			thread_v_set_alarm( thread_u32_get_alarm() + 1000 );
 	        THREAD_WAIT_WHILE( pt, 
@@ -588,4 +598,9 @@ void seq_v_set_step( uint8_t step ){
 bool seq_b_running( void ){
 
 	return seq_running;	
+}
+
+bool seq_b_enabled( void ){
+
+	return seq_enabled;
 }
