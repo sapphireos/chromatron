@@ -46,7 +46,11 @@ typedef struct __attribute__((packed)){
 } coproc_hdr_t;
 
 #define COPROC_BUF_SIZE				255
-#define COPROC_FLASH_XFER_LEN		200
+// keep flash write commands below the coproc's 255-byte rx ring size:
+// a command whose wire size is a multiple of 255 can alias the ring's
+// insert/extract pointers (full indistinguishable from empty) and be
+// dropped.  128-byte payloads put a write on the wire at 165 bytes.
+#define COPROC_FLASH_XFER_LEN		128
 
 #define OPCODE_TEST					0x01
 #define OPCODE_REBOOT				0x02

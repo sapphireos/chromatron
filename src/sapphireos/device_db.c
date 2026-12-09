@@ -4,6 +4,8 @@
 
 #include "device_db.h"
 
+#ifdef ENABLE_DEVICE_DB
+
 static list_t device_list;
 static uint8_t db_size;
 
@@ -314,7 +316,11 @@ static void send_device_msg( void ){
 		// .gfx_sync_group = vm_sync_u32_get_sync_group_hash(),
 		.uptime = tmr_u64_get_system_time_ms(),
 		.mode = sys_u8_get_mode(),
+#ifdef ENABLE_WIFI
 		.rssi = wifi_i8_rssi(),
+#else
+		.rssi = 0,
+#endif
 
 		.gfx = {0},
 		.batt = {0},
@@ -498,3 +504,5 @@ done:
 
 PT_END( pt );
 }
+
+#endif

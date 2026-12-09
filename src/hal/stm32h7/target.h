@@ -46,6 +46,7 @@
 #define ENABLE_WIFI
 #define ENABLE_FFS
 #define ENABLE_NETWORK
+#define ENABLE_DEVICE_DB
 // #define ENABLE_IP
 // #define ENABLE_POWER
 #define ENABLE_USB
