@@ -207,7 +207,9 @@ int8_t sapphire_i8_init( void ){
 
     // datalog_v_init();
     
+#ifdef ENABLE_DEVICE_DB
     device_db_v_init();
+#endif
 
     #ifdef ENABLE_LINK4
     link4_v_init();

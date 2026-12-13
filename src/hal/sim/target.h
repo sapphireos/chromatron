@@ -32,6 +32,7 @@
 // #define ENABLE_WCOM
 #define ENABLE_FFS
 #define ENABLE_NETWORK
+#define ENABLE_DEVICE_DB
 #define ENABLE_IP
 #define ENABLE_GFX
 #define ENABLE_LEGACY_VM
