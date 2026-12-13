@@ -713,6 +713,11 @@ end:
         THREAD_RESTART( pt );
     }
 
+    // clear VM run states
+    vm_reset[state->vm_id]      = FALSE;
+    vm_run[state->vm_id]        = FALSE;
+    vm_threads[state->vm_id]    = -1;
+
     // retain halt status, otherwise reset
     if( vm_status[state->vm_id] != VM4_STATUS_HALT ){
 
@@ -720,16 +725,12 @@ end:
     }
 
     // check for error
-    if( vm_status[state->vm_id] < 0 ){
+    if( ( vm_status[state->vm_id] < 0 ) &&
+        ( vm_status[state->vm_id] != VM4_STATUS_NOT_RUNNING ) ){
 
         // delay so we don't run up CPU trying to load bad programs
         TMR_WAIT( pt, 1000 );
     }
-
-    vm_reset[state->vm_id]      = FALSE;
-    vm_run[state->vm_id]        = FALSE;
-
-    vm_threads[state->vm_id]    = -1;
 
     // log_v_info_P( PSTR("VM %d stop"), state->vm_id );
     
@@ -856,6 +857,9 @@ PT_BEGIN( pt );
                 }
             }
         }
+
+        // prevent runaway loop
+        TMR_WAIT( pt, 100 );
     }
 
 PT_END( pt );
