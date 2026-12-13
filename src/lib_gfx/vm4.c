@@ -735,7 +735,11 @@ end:
     }
 
     // log_v_info_P( PSTR("VM %d stop"), state->vm_id );
-    
+
+    // reclaim any frame signal the finished VM would never consume:
+    // a pending VM4_SIGNAL bit blocks the scheduler idle sleep forever
+    thread_v_clear_signal( VM4_SIGNAL_0 + state->vm_id );
+
 PT_END( pt );
 }
 
