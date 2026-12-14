@@ -39,5 +39,6 @@ uint8_t seq_u8_get_time_mode( void );
 uint8_t seq_u8_get_step( void );
 void seq_v_set_step( uint8_t step );
 bool seq_b_running( void );
+bool seq_b_enabled( void );
 
 #endif
