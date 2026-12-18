@@ -720,7 +720,16 @@ int main( int argc, char **argv ){
     // IP parameters in config.c)
     if( inet_addr( getenv( "SIM_IP" ) ) != INADDR_NONE ){
 
-        ip_addr4_t ip = ip_a_from_int( (uint32_t)inet_addr( getenv( "SIM_IP" ) ) );
+        // inet_addr() returns a network-order uint32 whose bytes are
+        // [first..fourth] octet in memory order; copy them raw into
+        // ip_addr4_t so ip3 holds the first octet, matching the
+        // wire/raddr convention used by device_db and sendto (as the
+        // esp32 hal does with its ip_info.ip cast).  Going through
+        // ip_a_from_int() instead reverses the octets on little-endian
+        // hosts, which breaks leader election and ip_b_check_dest().
+        uint32_t raw_ip = (uint32_t)inet_addr( getenv( "SIM_IP" ) );
+        ip_addr4_t ip;
+        memcpy( &ip, &raw_ip, sizeof( ip ) );
         ip_addr4_t subnet = ip_a_addr( 255, 0, 0, 0 );
 
         cfg_v_set( CFG_PARAM_IP_ADDRESS, &ip );
