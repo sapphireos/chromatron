@@ -26,6 +26,7 @@
 
 #include "bytecode.h"
 #include "pixelarray.h"
+#include "gfx_lib.h"
 #include "sequencer.h"
 #include "cron.h"
 #include "link4.h"
@@ -524,7 +525,15 @@ PT_BEGIN( pt );
         goto end;
     }
 
-    
+    #ifdef ENABLE_GFX
+    // Reset only for a normal VM0 load. Sync restore is handled separately.
+    if( ( state->vm_id == 0 ) && ( !frozen ) &&
+        ( !sync4_b_is_leader() ) ){
+
+        gfx_v_reset_pixels();
+    }
+    #endif
+
     if( !frozen ){
 
         // run top level VM script:    
@@ -715,6 +724,11 @@ end:
         THREAD_RESTART( pt );
     }
 
+    // clear VM run states
+    vm_reset[state->vm_id]      = FALSE;
+    vm_run[state->vm_id]        = FALSE;
+    vm_threads[state->vm_id]    = -1;
+
     // retain halt status, otherwise reset
     if( vm_status[state->vm_id] != VM4_STATUS_HALT ){
 
@@ -722,19 +736,19 @@ end:
     }
 
     // check for error
-    if( vm_status[state->vm_id] < 0 ){
+    if( ( vm_status[state->vm_id] < 0 ) &&
+        ( vm_status[state->vm_id] != VM4_STATUS_NOT_RUNNING ) ){
 
         // delay so we don't run up CPU trying to load bad programs
         TMR_WAIT( pt, 1000 );
     }
 
-    vm_reset[state->vm_id]      = FALSE;
-    vm_run[state->vm_id]        = FALSE;
-
-    vm_threads[state->vm_id]    = -1;
-
     // log_v_info_P( PSTR("VM %d stop"), state->vm_id );
-    
+
+    // reclaim any frame signal the finished VM would never consume:
+    // a pending VM4_SIGNAL bit blocks the scheduler idle sleep forever
+    thread_v_clear_signal( VM4_SIGNAL_0 + state->vm_id );
+
 PT_END( pt );
 }
 
@@ -858,6 +872,9 @@ PT_BEGIN( pt );
                 }
             }
         }
+
+        // prevent runaway loop
+        TMR_WAIT( pt, 100 );
     }
 
 PT_END( pt );

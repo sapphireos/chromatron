@@ -4,6 +4,8 @@
 
 #include "device_db.h"
 
+#ifdef ENABLE_DEVICE_DB
+
 static list_t device_list;
 static uint8_t db_size;
 
@@ -318,6 +320,8 @@ static void send_device_msg( void ){
 		// the base message, so the wire format is unchanged
 		#ifdef ENABLE_WIFI
 		.rssi = wifi_i8_rssi(),
+		#else
+		.rssi = 0,
 		#endif
 
 		.gfx = {0},
@@ -502,3 +506,5 @@ done:
 
 PT_END( pt );
 }
+
+#endif

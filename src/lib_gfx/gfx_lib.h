@@ -33,6 +33,8 @@
 
 #define GFX_DIMMER_CURVE_DEFAULT    128
 #define GFX_SAT_CURVE_DEFAULT       128
+#define GFX_DEF_HS_FADE_MS          1000
+#define GFX_DEF_V_FADE_MS           1000
 
 #define ARRAY_OBJ_TYPE      0
 #define PIX_OBJ_TYPE        1
@@ -186,6 +188,7 @@ bool gfx_b_is_output_zero( void );
 void gfx_v_sync_array( void );
 
 void gfx_v_reset( void );
+void gfx_v_reset_pixels( void );
 void gfx_v_init_pixel_arrays( gfx_pixel_array_t *array_ptr, uint8_t count );
 void gfx_v_delete_pixel_arrays( void );
 int8_t gfx_i8_get_pixel_array( uint8_t obj, gfx_pixel_array_t **array_ptr );

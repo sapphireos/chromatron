@@ -68,8 +68,6 @@ static uint16_t target_hue[MAX_PIXELS];
 static uint16_t target_sat[MAX_PIXELS];
 static uint16_t target_val[MAX_PIXELS];
 
-static uint16_t global_hs_fade = 1000;
-static uint16_t global_v_fade = 1000;
 static uint16_t dimmer_fade = 1000;
 static uint16_t hs_fade[MAX_PIXELS];
 static uint16_t v_fade[MAX_PIXELS];
@@ -454,20 +452,6 @@ int8_t gfx_i8_kv_handler(
             gfx_vm_v_update_frame_rate( gfx_frame_rate );
             #endif
         }
-        else if( hash == __KV__gfx_hsfade ){
-
-            for( uint16_t i = 0; i < MAX_PIXELS; i++ ){
-
-                hs_fade[i] = global_hs_fade;   
-            }
-        }
-        else if( hash == __KV__gfx_vfade ){
-
-            for( uint16_t i = 0; i < MAX_PIXELS; i++ ){
-
-                v_fade[i] = global_v_fade;   
-            }
-        }
         else if( hash == __KV__gfx_dimmer_fade ){
 
             update_master_fader();
@@ -530,8 +514,6 @@ KV_SECTION_META kv_meta_t gfx_lib_info_kv[] = {
     { CATBUS_TYPE_BOOL,       0, KV_FLAGS_PERSIST,   &gfx_invert_x,              0,                   "gfx_invert_x" },
     { CATBUS_TYPE_BOOL,       0, KV_FLAGS_PERSIST,   &gfx_transpose,             0,                   "gfx_transpose" },
     { CATBUS_TYPE_BOOL,       0, KV_FLAGS_PERSIST,   &gfx_mirror_array,          0,                   "gfx_mirror_array" },
-    { CATBUS_TYPE_UINT16,     0, KV_FLAGS_PERSIST,   &global_hs_fade,            gfx_i8_kv_handler,   "gfx_hsfade" },
-    { CATBUS_TYPE_UINT16,     0, KV_FLAGS_PERSIST,   &global_v_fade,             gfx_i8_kv_handler,   "gfx_vfade" },
     { CATBUS_TYPE_UINT16,     0, KV_FLAGS_PERSIST,   &dimmer_fade,               gfx_i8_kv_handler,   "gfx_dimmer_fade" },
     { CATBUS_TYPE_UINT8,      0, KV_FLAGS_PERSIST,   &dimmer_curve,              gfx_i8_kv_handler,   "gfx_dimmer_curve" },
     { CATBUS_TYPE_UINT8,      0, KV_FLAGS_PERSIST,   &sat_curve,                 gfx_i8_kv_handler,   "gfx_sat_curve" },
@@ -782,8 +764,6 @@ uint16_t gfx_u16_get_vm_frame_rate( void ){
 //     gfx_invert_x            = params->invert_x;
 //     gfx_transpose           = params->transpose;
 //     pix_mode                = params->pix_mode;
-//     global_hs_fade          = params->hs_fade;
-//     global_v_fade           = params->v_fade;
 //     pix_master_dimmer       = params->master_dimmer;
 //     pix_sub_dimmer          = params->sub_dimmer;
 //     gfx_frame_rate          = params->frame_rate;
@@ -828,8 +808,6 @@ uint16_t gfx_u16_get_vm_frame_rate( void ){
 //     params->invert_x                = gfx_invert_x;
 //     params->transpose               = gfx_transpose;
 //     params->pix_mode                = pix_mode;
-//     params->hs_fade                 = global_hs_fade;
-//     params->v_fade                  = global_v_fade;
 //     params->master_dimmer           = pix_master_dimmer;
 //     params->sub_dimmer              = pix_sub_dimmer;
 //     params->frame_rate              = gfx_frame_rate;
@@ -3119,9 +3097,9 @@ void gfx_v_power_limiter_graphic( void ){
     array_red[0] = 64;
 }
 
-void gfx_v_reset( void ){
+void gfx_v_reset_pixels( void ){
 
-    // initialize pixel arrays to defaults    
+    // initialize pixel arrays to defaults
     // we do this on the entire array, regardless of pix_count.
     for( uint16_t i = 0; i < MAX_PIXELS; i++ ){
 
@@ -3137,9 +3115,14 @@ void gfx_v_reset( void ){
         sat_step[i] = 0;
         val_step[i] = 0;
 
-        hs_fade[i] = global_hs_fade;
-        v_fade[i]  = global_v_fade;
+        hs_fade[i] = GFX_DEF_HS_FADE_MS;
+        v_fade[i]  = GFX_DEF_V_FADE_MS;
     }
+}
+
+void gfx_v_reset( void ){
+
+    gfx_v_reset_pixels();
 
     // reset pixel objects
     pix_array_count = 0;

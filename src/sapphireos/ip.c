@@ -330,10 +330,18 @@ bool ip_b_check_loopback( ip_addr4_t dest_addr ){
 	}
 
 	// check loopback
+	// SIM ONLY: the simulator gives every instance a 127.0.0.x address,
+	// so treating all of 127/8 as "this node" makes every sim consider
+	// every peer itself (breaks sync4 leader election and any
+	// check_dest()-based routing between sims).  Fleet hardware uses
+	// unicast LAN addresses, so this clause is compiled out of the sim
+	// only; the exact-unicast match above still identifies self.
+#ifndef __SIM__
 	if( ip_b_mask_compare( ip_a_addr(127,0,0,0), ip_a_addr(255,0,0,0), dest_addr ) == TRUE ){
 
 		return TRUE;
 	}
+#endif
 
 	return FALSE;
 }
