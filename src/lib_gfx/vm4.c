@@ -26,6 +26,7 @@
 
 #include "bytecode.h"
 #include "pixelarray.h"
+#include "gfx_lib.h"
 #include "sequencer.h"
 #include "cron.h"
 #include "link4.h"
@@ -524,7 +525,15 @@ PT_BEGIN( pt );
         goto end;
     }
 
-    
+    #ifdef ENABLE_GFX
+    // Reset only for a normal VM0 load. Sync restore is handled separately.
+    if( ( state->vm_id == 0 ) && ( !frozen ) &&
+        ( !sync4_b_is_leader() ) ){
+
+        gfx_v_reset_pixels();
+    }
+    #endif
+
     if( !frozen ){
 
         // run top level VM script:    
