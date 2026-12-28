@@ -1,0 +1,43 @@
+
+// Walk the complete 2D matrix in normal row-major order.
+
+pixelarray reversed_pixels;
+
+reversed_pixels.index = 0;
+reversed_pixels.count = pixels.count;
+reversed_pixels.size_x = pixels.size_x;
+reversed_pixels.size_y = pixels.size_y;
+reversed_pixels.reverse = false;
+
+co main(){
+    number x;
+    number y;
+    fixed16 hue;
+
+    while true{
+        reversed_pixels.sat = 1.0;
+        reversed_pixels.vfade = 0;
+        reversed_pixels.hsfade = 0;
+
+        for y in reversed_pixels.size_y{
+            for x in reversed_pixels.size_x{
+                reversed_pixels.val -= 0.01;
+                hue = (x + y) * 1.0 / (reversed_pixels.size_x + reversed_pixels.size_y);
+                reversed_pixels[x, y].hue = hue;
+                reversed_pixels[x, y].val = 1.0;
+
+                // Keep the endpoint markers lit despite fading and walking.
+                reversed_pixels[0].hue = 0.0;
+                reversed_pixels[0].sat = 0.0;
+                reversed_pixels[0].val = 1.0;
+                reversed_pixels[reversed_pixels.count - 1].hue = 0.0;
+                reversed_pixels[reversed_pixels.count - 1].sat = 1.0;
+                reversed_pixels[reversed_pixels.count - 1].val = 1.0;
+
+                delay 25;
+            }
+        }
+    }
+}
+
+main();
