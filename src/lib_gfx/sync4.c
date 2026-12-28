@@ -26,6 +26,8 @@ static uint8_t sync_state;
 static bool enabled;
 static bool hold;
 
+static void serialize_pixels( void );
+
 
 int8_t sync4_i8_kv_handler(
     kv_op_t8 op,
@@ -34,19 +36,36 @@ int8_t sync4_i8_kv_handler(
     uint16_t len )
 {
 
-    if( op == KV_OP_SET ){
+    if( op == KV_OP_GET ){
+
+        if( ( hash == __KV__sync_dump_pixels ) &&
+            ( data != NULL ) && ( len >= sizeof(bool) ) ){
+
+            *(bool *)data = FALSE;
+        }
+    }
+    else if( op == KV_OP_SET ){
 
         if( hash == __KV__sync_group ){
 
-            sync_group_hash = hash_u32_string( data );    
+            sync_group_hash = hash_u32_string( data );
+        }
+        else if( ( hash == __KV__sync_dump_pixels ) &&
+            ( data != NULL ) && ( len >= sizeof(bool) ) ){
+
+            if( *(bool *)data ){
+
+                serialize_pixels();
+            }
         }
     }
-   	
+
     return 0;
 }
 
 KV_SECTION_META kv_meta_t sync4_kv[] = {
 	{ CATBUS_TYPE_BOOL,     0,		KV_FLAGS_PERSIST,   &enabled,           0,   				   "sync_enable" },
+    { CATBUS_TYPE_BOOL,     0,      0,                  0,                  sync4_i8_kv_handler,   "sync_dump_pixels" },
     { CATBUS_TYPE_STRING32, 0,		KV_FLAGS_PERSIST,   0,                  sync4_i8_kv_handler,   "sync_group" },
     { CATBUS_TYPE_UINT32,   0,  	KV_FLAGS_READ_ONLY, &sync_group_hash,   0,                     "sync_group_hash" },
     { CATBUS_TYPE_UINT8,    0,      KV_FLAGS_READ_ONLY, &sync_state,        0,                     "sync_state" },
