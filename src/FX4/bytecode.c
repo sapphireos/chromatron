@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <limits.h>
 
 #include "syslib.h"
 #include "hash32.h"
@@ -12,6 +13,7 @@
 
 #ifdef FX4_COMPILER
 #include <assert.h>
+#include "source.h"
 
 #define ASSERT assert
 
@@ -2804,24 +2806,89 @@ void print_vm_listing(vm_t *vm){
 
 int vm_get_serialized_size(vm_t *vm){
 
-    int instructions_size   = array_get_data_space(vm->instruction_list);
-    int globals_size        = array_get_data_space(vm->globals_list);
-    int locals_size         = array_get_data_space(vm->locals_list);
-    int array_size          = array_get_data_space(vm->array_list);
-    int object_size         = array_get_data_space(vm->object_list);
-    int constants_size      = array_get_data_space(vm->constants_list);
-    int jump_targets_size   = array_get_data_space(vm->jump_targets);
+    int64_t size = sizeof(vm_stream_header_t);
+    int i;
 
-    int size = sizeof(vm_stream_header_t) +
-        instructions_size +
-        globals_size +
-        locals_size +
-        array_size +
-        object_size +
-        constants_size +
-        jump_targets_size;
+    if(vm == NULL){
 
-    return size;
+        return -1;
+    }
+
+    size += array_get_data_space(vm->instruction_list);
+    size += array_get_data_space(vm->globals_list);
+    size += array_get_data_space(vm->locals_list);
+    size += array_get_data_space(vm->array_list);
+    size += array_get_data_space(vm->object_list);
+    size += array_get_data_space(vm->constants_list);
+    size += array_get_data_space(vm->jump_targets);
+
+    #ifdef FX4_COMPILER
+    for(i = 0; i < hash_get_count(); i++){
+
+        char *s = hash_get_string_at_index(i);
+
+        if(s == NULL){
+
+            return -1;
+        }
+
+        size += sizeof(uint32_t) + sizeof(uint16_t) + strlen(s) + 1;
+    }
+    #endif
+
+    for(i = 0; i < MAX_COROUTINES; i++){
+
+        coroutine_state_t *coroutine;
+
+        if(vm->coroutines[i] <= 0){
+
+            continue;
+        }
+
+        #ifdef FX4_COMPILER
+        coroutine = (coroutine_state_t *)vm->coroutines[i];
+        #else
+        coroutine = (coroutine_state_t *)mem2_vp_get_ptr(vm->coroutines[i]);
+        #endif
+
+        if(coroutine == NULL){
+
+            return -1;
+        }
+
+        size += sizeof(coroutine_state_serialized_t) +
+            (int64_t)coroutine->locals_count * sizeof(int32_t);
+    }
+
+    size += (int64_t)pixelarray_count() * sizeof(pixel_array_t);
+
+    #ifdef FX4_COMPILER
+    if(vm->source != NULL){
+
+        uint8_t *encoded = NULL;
+        size_t encoded_len = 0;
+        uint8_t codec = FX4_SOURCE_CODEC_RAW;
+
+        if(vm->source_name == NULL || vm->source_path == NULL ||
+           fx4_source_encode(
+               vm->source, vm->source_len,
+               &encoded, &encoded_len, &codec) < 0){
+
+            return -1;
+        }
+
+        size += strlen(vm->source_name) + strlen(vm->source_path) +
+            encoded_len + FX4_SOURCE_FOOTER_SIZE;
+        free(encoded);
+    }
+    #endif
+
+    if(size < 0 || size > INT_MAX){
+
+        return -1;
+    }
+
+    return (int)size;
 }
 
 
@@ -2843,7 +2910,7 @@ int vm_get_coroutine_count(vm_t *vm){
 int vm_serialize(vm_t *vm, char *fname){
 
     #ifdef FX4_COMPILER
-    FILE* fp = fopen(fname, "w");
+    FILE* fp = fopen(fname, "wb");
 
     if(fp == NULL){
 
@@ -2985,9 +3052,33 @@ int vm_serialize(vm_t *vm, char *fname){
         pixarray++;
     }
 
+    #ifdef FX4_COMPILER
+    if( vm->source != NULL ){
+
+        if( fx4_source_write_trailer(
+                fp,
+                vm->source_name,
+                vm->source_path,
+                vm->source,
+                vm->source_len ) < 0 ){
+
+            status = VM4_STATUS_SOURCE_ERROR;
+            goto done;
+        }
+    }
+    #endif
+
 done:
     #ifdef FX4_COMPILER
-    fclose(fp);
+    if( ferror(fp) && status == VM4_STATUS_OK ){
+
+        status = VM4_STATUS_ERROR;
+    }
+
+    if( fclose(fp) != 0 && status == VM4_STATUS_OK ){
+
+        status = VM4_STATUS_ERROR;
+    }
     #else
     fs_f_close(f);
     #endif
@@ -3008,7 +3099,7 @@ int vm_deserialize(vm_t *vm, char *fname){
     }
 
     #ifdef FX4_COMPILER
-    FILE* fp = fopen(fname, "r");
+    FILE* fp = fopen(fname, "rb");
 
     if(fp == NULL){
 

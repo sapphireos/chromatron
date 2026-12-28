@@ -8,6 +8,7 @@
 #include "debug_printf.h"
 #include "bytecode.h"
 #include "parser.h"
+#include "source.h"
 
 #include <unistd.h>
 #include <dirent.h>
@@ -22,6 +23,7 @@ void show_help(void){
     printf("-h / --help: Show this help message\n");
     printf("-d / --debug: Print debug listing\n");
     printf("-r / --run: Run script\n");
+    printf("--extract-source <file.f4b> -o <output.fx4>: Extract embedded source\n");
 
 }
 
@@ -68,36 +70,44 @@ bool is_fx4(const char *fname){
 
 void get_output_filename(const char *fname, char *output_buf, int buf_len){
 
-    memset(output_buf, 0, buf_len);
-    strncpy(output_buf, fname, buf_len);
+    const char *dot;
+    size_t base_len;
+    size_t output_len;
 
-    // split filename
-    char *c = output_buf;
-    int len = 0;
-
-    while((*c != '.') && (*c != '\0')){
-
-        len++;
-        c++;
-    }
-
-    if((len + 5) > buf_len){
+    if(buf_len <= 0){
 
         printf("filename too long\n");
         exit(EXIT_FAILURE);
     }
 
-    *c++ = '.';
-    *c++ = 'f';
-    *c++ = '4';
-    *c++ = 'b';
-    *c++ = '\0';
+    dot = strrchr(fname, '.');
+    base_len = dot ? (size_t)(dot - fname) : strlen(fname);
+    output_len = base_len + 5; // ".f4b" and the null terminator
+
+    if(output_len > (size_t)buf_len){
+
+        printf("filename too long\n");
+        exit(EXIT_FAILURE);
+    }
+
+    memcpy(output_buf, fname, base_len);
+    memcpy(output_buf + base_len, ".f4b", 5);
 }
 
-int compile_file(const char *fname){
+int compile_file(const char *fname, const char *source_path){
 
-    FILE* fp = fopen(fname, "r");
-    
+    FILE* fp = fopen(fname, "rb");
+    long fsize;
+    char* buffer;
+    vm_t vm = {0};
+    int status;
+    char output_file[128] = {0};
+
+    if(source_path == NULL){
+
+        source_path = fname;
+    }
+
     if(fp == NULL){
 
         printf("File read error\n");
@@ -105,27 +115,51 @@ int compile_file(const char *fname){
         return -1;
     }
 
-    fseek(fp, 0, SEEK_END);
-    int fsize = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-    // printf("Size: %d bytes\n", fsize);
+    if(fseek(fp, 0, SEEK_END) != 0 ||
+       (fsize = ftell(fp)) < 0 ||
+       fseek(fp, 0, SEEK_SET) != 0 ||
+       (uint64_t)fsize > (uint64_t)((size_t)-1 - 1)){
 
-    char* buffer = malloc(fsize + 1);
-   
-    fread(buffer, fsize, 1, fp);
-    buffer[fsize] = 0; // null terminate
+        fclose(fp);
+        printf("File size error\n");
 
-    fclose(fp);
+        return -1;
+    }
 
-    vm_t vm = {0};
+    buffer = malloc((size_t)fsize + 1);
 
-    int status = parse_str(buffer, fname, &vm);
+    if(buffer == NULL){
 
-    free(buffer);
-    buffer = NULL;
+        fclose(fp);
+        printf("Out of memory\n");
+
+        return -1;
+    }
+
+    if(fread(buffer, 1, (size_t)fsize, fp) != (size_t)fsize){
+
+        free(buffer);
+        fclose(fp);
+        printf("File read error\n");
+
+        return -1;
+    }
+
+    if(fclose(fp) != 0){
+
+        free(buffer);
+        printf("File close error\n");
+
+        return -1;
+    }
+
+    buffer[fsize] = 0; // null terminate for the parser
+
+    status = parse_str(buffer, source_path, &vm);
 
     if(status < 0){
 
+        free(buffer);
         printf("Error: %d\n", status);
 
         vm_deinit(&vm);
@@ -133,18 +167,89 @@ int compile_file(const char *fname){
         return status;
     }
 
+    vm.source_name = strrchr(source_path, '/');
+    vm.source_name = vm.source_name ? vm.source_name + 1 : source_path;
+    vm.source_path = source_path;
+    vm.source = (const uint8_t *)buffer;
+    vm.source_len = (size_t)fsize;
+
     // set up output file anme
-    char output_file[128] = {0};
     get_output_filename(fname, output_file, sizeof(output_file));
-    
+
     // serialize VM to file
+    status = vm_serialize(&vm, output_file);
 
-    vm_serialize(&vm, output_file);
-    printf("VM serialized to: %s\n", output_file);
-
+    free(buffer);
+    buffer = NULL;
     vm_deinit(&vm);
 
+    if(status < 0){
+
+        printf("Serialization error: %d\n", status);
+
+        return status;
+    }
+
+    printf("VM serialized to: %s\n", output_file);
+
     return 0;
+}
+
+int extract_source_file(const char *fname, const char *output_fname){
+
+    uint8_t *source = NULL;
+    size_t source_len = 0;
+    char *name = NULL;
+    char *path = NULL;
+    FILE* fp = NULL;
+    int status = -1;
+
+    if(fx4_source_extract(
+            fname, &source, &source_len, &name, &path) < 0){
+
+        printf("No valid embedded source found in: %s\n", fname);
+
+        return -1;
+    }
+
+    fp = fopen(output_fname, "wb");
+
+    if(fp == NULL){
+
+        printf("Output file error\n");
+        goto done;
+    }
+
+    if(fwrite(source, 1, source_len, fp) != source_len){
+
+        printf("Output write error\n");
+        goto done;
+    }
+
+    if(fclose(fp) != 0){
+
+        fp = NULL;
+        printf("Output close error\n");
+        goto done;
+    }
+
+    fp = NULL;
+    printf("Embedded source: %s\n", name);
+    printf("Original path: %s\n", path);
+    printf("Extracted source to: %s\n", output_fname);
+    status = 0;
+
+done:
+    if(fp != NULL){
+
+        fclose(fp);
+    }
+
+    free(source);
+    free(name);
+    free(path);
+
+    return status;
 }
 
 int main(int argc, char **argv){
@@ -159,7 +264,9 @@ int main(int argc, char **argv){
     bool opt_debug = false;
     // bool opt_verbose = false;
     bool opt_run = false;
+    bool opt_extract = false;
     const char *fname = NULL;
+    const char *output_fname = NULL;
 
     if(argc == 1){
 
@@ -184,6 +291,14 @@ int main(int argc, char **argv){
 
             opt_run = true;
         }
+        else if(strcmp(argv[i], "--extract-source") == 0){
+
+            opt_extract = true;
+        }
+        else if(strcmp(argv[i], "-o") == 0 && i + 1 < argc){
+
+            output_fname = argv[++i];
+        }
         else if((argv[i][0] != '-') && (argv[i][1] != '-')){
 
             fname = argv[i];
@@ -204,6 +319,19 @@ int main(int argc, char **argv){
         show_help();
 
         return 0;
+    }
+
+    if(opt_extract){
+
+        if(output_fname == NULL){
+
+            printf("--extract-source requires -o <output.fx4>\n");
+
+            return EXIT_FAILURE;
+        }
+
+        return extract_source_file(fname, output_fname) == 0 ?
+            EXIT_SUCCESS : EXIT_FAILURE;
     }
 
     printf("Compiling: %s\n", fname);
@@ -259,7 +387,20 @@ int main(int argc, char **argv){
             }
 
             printf("%s\n", de->d_name);
-            status = compile_file(de->d_name);
+
+            {
+                char source_path[1024];
+                int path_len = snprintf(
+                    source_path, sizeof(source_path), "%s/%s", fname, de->d_name);
+
+                if(path_len < 0 || (size_t)path_len >= sizeof(source_path)){
+
+                    printf("Source path too long\n");
+                    exit(EXIT_FAILURE);
+                }
+
+                status = compile_file(de->d_name, source_path);
+            }
 
             count++;
 
@@ -318,7 +459,7 @@ int main(int argc, char **argv){
             exit(EXIT_FAILURE);
         }
 
-        status = compile_file(fname);
+        status = compile_file(fname, fname);
 
         if(status < 0){
 

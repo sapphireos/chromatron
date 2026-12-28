@@ -3,6 +3,7 @@
 #define BYTECODE_H
 
 #include <stdint.h>
+#include <stddef.h>
 #include "array.h"
 #include "program.h"
 
@@ -227,6 +228,7 @@ typedef mem_handle_t coroutine_handle_t;
 #define VM4_STATUS_BAD_COROUTINE_PTR	-108
 #define VM4_STATUS_COROUTINE_FAIL		-109
 #define VM4_STATUS_STRING_NOT_FOUND		-110
+#define VM4_STATUS_SOURCE_ERROR			-111
 
 #define VM4_STATUS_NOT_RUNNING          -127
 
@@ -287,6 +289,13 @@ typedef struct{ // DO NOT PACK! there will be alignment issues with array_t!!!
 
 	int32_t return_value;
 	uint32_t vm_id;
+
+#ifdef FX4_COMPILER
+    const char *source_name;
+    const char *source_path;
+    const uint8_t *source;
+    size_t source_len;
+#endif
 } vm_t;
 
 

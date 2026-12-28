@@ -32,7 +32,7 @@ C_INCLUDES = -I.
 TARGET = fx4
 
 # Source files
-SOURCES = main.c lexer.c hash32.c unity.c array.c bytecode.c parser.c ir.c syslib.c pixelarray.c debug_printf.c
+SOURCES = main.c lexer.c hash32.c unity.c array.c bytecode.c parser.c ir.c syslib.c pixelarray.c debug_printf.c source.c
 
 # Object files
 OBJECTS = $(SOURCES:.c=.o)
