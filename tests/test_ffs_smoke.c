@@ -17,6 +17,21 @@ void setUp( void ){}
 void tearDown( void ){}
 
 static int initialized;
+static int override_device_info;
+static flash25_device_info_t test_device_info;
+
+extern void __real_flash25_v_read_device_info( flash25_device_info_t *info );
+
+void __wrap_flash25_v_read_device_info( flash25_device_info_t *info ){
+
+    if( override_device_info ){
+
+        *info = test_device_info;
+        return;
+    }
+
+    __real_flash25_v_read_device_info( info );
+}
 
 static void init_stack( void ){
 
@@ -65,6 +80,23 @@ void test_stats_reset( void ){
     TEST_ASSERT_EQUAL_UINT32( 0, ffs_page_u32_get_cache_misses() );
 }
 
+void test_capacity_128mbit( void ){
+
+    uint32_t capacity;
+
+    init_stack();
+
+    test_device_info.mfg_id = FLASH_MFG_WINBOND;
+    test_device_info.dev_id_1 = FLASH_DEV_ID1_WINBOND_x40;
+    test_device_info.dev_id_2 = FLASH_DEV_ID2_WINBOND_128MBIT;
+
+    override_device_info = 1;
+    capacity = flash25_u32_read_capacity_from_info();
+    override_device_info = 0;
+
+    TEST_ASSERT_EQUAL_UINT32( 16777216, capacity );
+}
+
 int main( void ){
 
     UNITY_BEGIN();
@@ -72,6 +104,7 @@ int main( void ){
     RUN_TEST( test_total_pages_positive );
     RUN_TEST( test_fresh_flash_empty );
     RUN_TEST( test_stats_reset );
+    RUN_TEST( test_capacity_128mbit );
 
     return UNITY_END();
 }

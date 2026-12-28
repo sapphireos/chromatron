@@ -72,6 +72,7 @@ SUITE_ffs_smoke := src/sapphireos/ffs_page.c \
                         src/sapphireos/memory.c
 HAL_ffs_smoke   := hal_flash25.c crc.c
 STUB_ffs_smoke  := stub_ffs.c
+LDFLAGS_ffs_smoke := -Wl,--wrap=flash25_v_read_device_info
 
 # --- kv family -------------------------------------------------------------
 # kvdb.c and keyvalue.c call into each other, so each suite instruments
