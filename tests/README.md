@@ -26,7 +26,7 @@ output is in `build/<suite>/run/stdout.log` and dumped on failure.
 
     Makefile             build + run + coverage in one
     coverage_report.py   gcov aggregation -> summary.txt/.json + coverage.xml
-    cov_check.py         baseline regression gate (runs on every make)
+    cov_check.py         optional baseline regression gate (`make check`)
     gen_vectors.py       kv_hashes.json / catbus_hashes.json -> build/vectors.h
     gen_kv_defs.py       -D__KV__<name>=<hash> defines, as sapphiremake emits
     test_<name>.c        one suite per file, one binary per suite
@@ -68,12 +68,11 @@ coverage.xml}` (Cobertura) and prints the table. Coverage is measured
 per line for `src/sapphireos/**` and `src/lib_gfx/**` only; harness,
 stubs, sim HAL and Unity are compiled uninstrumented.
 
-`cov_check.py` then runs on **every** `make` (it is phony, so an
-up-to-date build cannot skip it) and **fails** the build if overall or
-any file's line coverage drops by more than 0.5pp against
-`baseline.json`. After a deliberate coverage change (new suite,
-refactored SUT), review the diff and run `make cov-baseline` to move
-the baseline.
+`make` only reports coverage; it does not fail on coverage regressions.
+To optionally compare against `baseline.json`, run `make check` explicitly.
+That gate fails if overall or any file's line coverage drops by more than
+0.5pp. After a deliberate coverage change (new suite, refactored SUT),
+review the diff and run `make cov-baseline` to move the baseline.
 
 Note: this environment had no network, so gcovr could not be installed;
 `coverage_report.py` produces equivalent artifacts directly from

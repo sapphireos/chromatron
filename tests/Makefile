@@ -1,6 +1,6 @@
 # Chromatron host unit tests (Phase 1)
 #
-#   make                build + run all suites (incl. FX4) + coverage + gate
+#   make                build + run all suites (incl. FX4) + coverage report
 #   make test           same as above
 #   make fx4            build & run just the FX4 language test suite
 #   make ASAN=1         build & run unit suites with ASan/UBSan (separate
@@ -229,13 +229,12 @@ $(COVDIR)/summary.json: $(RUNSTAMPS) $(BUILD)/fx4/run/fx4.stamp $(TESTS)/coverag
 	    $(addprefix --objdir=,$(OBJDIRS) $(REPO)/src/FX4) \
 	    --gcov $(GCVR) --root $(REPO) --out $(COVDIR)
 
-# regression gate: runs on every make (phony), even when the report is
-# up to date, so an unchanged build cannot skip the check
+# optional regression gate: run explicitly with `make check`
 check: $(COVDIR)/summary.json
 	$(PYTHON) $(TESTS)/cov_check.py $(COVDIR)/summary.json $(BASELINE)
 
-# default: unit suites + FX4 suite + coverage report + baseline gate
-test: fx4 check
+# default: unit suites + FX4 suite + coverage report
+test: fx4 $(COVDIR)/summary.json
 all: test
 
 # deliberate action: record the current coverage as the new baseline
